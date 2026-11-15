@@ -1,0 +1,42 @@
+import "server-only";
+import { z } from "zod";
+
+/**
+ * Variáveis de ambiente validadas na inicialização.
+ * Valores reais ficam somente no arquivo .env do servidor (nunca no Git).
+ */
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatória"),
+  /** Segredo usado para assinar os cookies de sessão. Mínimo 32 caracteres. */
+  BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET precisa ter ao menos 32 caracteres"),
+  /** Endereço público da aplicação, ex.: https://inteligencia.paluama.com.br */
+  APP_URL: z.url(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
+  /** "true" para TLS direto (porta 465); caso contrário usa STARTTLS quando disponível. */
+  SMTP_SECURE: z.enum(["true", "false"]).optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  MAIL_FROM: z.string().default("Central de Inteligência Paluama <nao-responder@paluama.com.br>"),
+  /** Cabeçalho com o IP real do usuário, definido pelo proxy HTTPS (Caddy/Nginx). */
+  TRUSTED_IP_HEADER: z.string().default("x-forwarded-for"),
+});
+
+export type Env = z.infer<typeof schema>;
+
+let cached: Env | undefined;
+
+export function env(): Env {
+  if (!cached) {
+    const parsed = schema.safeParse(process.env);
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => `- ${i.path.join(".")}: ${i.message}`).join("\n");
+      throw new Error(`Configuração inválida no .env:\n${issues}`);
+    }
+    cached = parsed.data;
+  }
+  return cached;
+}
+
+export const isProduction = () => env().NODE_ENV === "production";

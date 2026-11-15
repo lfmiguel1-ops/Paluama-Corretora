@@ -1,0 +1,29 @@
+# Desenvolvimento local: só o banco e uma caixa de e-mail falsa (Mailpit).
+# Uso: docker compose -f compose.dev.yaml up -d
+# E-mails capturados: http://localhost:8025
+name: paluama-dev
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg16
+    environment:
+      POSTGRES_DB: paluama_dev
+      POSTGRES_USER: paluama
+      POSTGRES_PASSWORD: dev_local_only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dev-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paluama -d paluama_dev"]
+      interval: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  dev-db:

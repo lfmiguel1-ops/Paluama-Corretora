@@ -1,0 +1,37 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import pg from "pg";
+import { E2E_DATABASE_URL } from "./config";
+
+/** Zera o banco de testes e cria o primeiro administrador pelo script oficial. */
+export default async function globalSetup() {
+  const client = new pg.Client({ connectionString: E2E_DATABASE_URL });
+  await client.connect();
+  await client.query(`TRUNCATE users, sessions, accounts, verifications, rate_limits,
+    user_invitations, login_attempts, audit_logs, system_settings RESTART IDENTITY CASCADE`);
+  await client.end();
+
+  const output = execFileSync(
+    "npx",
+    ["tsx", "--conditions=react-server", "--tsconfig", "tsconfig.json", "scripts/create-admin.mts",
+      "--nome", "Ana Administradora", "--email", "ana.admin@paluama.com.br", "--departamento", "Diretoria"],
+    { env: { ...process.env, ...e2eEnv() }, encoding: "utf8", cwd: path.resolve(import.meta.dirname, "../..") },
+  );
+  const url = output.match(/https?:\/\/\S+\/convite\?token=\S+/)?.[0];
+  if (!url) throw new Error(`Link de convite não encontrado na saída:\n${output}`);
+  mkdirSync(path.resolve(import.meta.dirname, ".mail"), { recursive: true });
+  writeFileSync(path.resolve(import.meta.dirname, ".mail/admin-invite.txt"), url);
+}
+
+export function e2eEnv() {
+  return {
+    NODE_ENV: "production" as const,
+    DATABASE_URL: E2E_DATABASE_URL,
+    APP_URL: "http://localhost:3100",
+    BETTER_AUTH_SECRET: "segredo-somente-para-testes-e2e-0123456789abcdef",
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: "2525",
+    SMTP_SECURE: "false",
+  };
+}

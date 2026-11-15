@@ -1,0 +1,35 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/server/session";
+import { can, ROLE_LABELS } from "@/lib/shared/permissions";
+import { signOutAction } from "./actions";
+import { Navigation, type NavItem } from "./navigation";
+
+/** Estrutura das telas internas. Toda página aqui exige login (verificado no servidor). */
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+
+  // Os itens futuros (Histórico, Biblioteca, Relatórios) entram nas próximas etapas.
+  const items: NavItem[] = [{ href: "/", label: "Nova consulta", section: "principal" }];
+  if (can(user.role, "users.manage")) items.push({ href: "/admin/usuarios", label: "Usuários", section: "administracao" });
+  if (can(user.role, "audit.view")) items.push({ href: "/admin/auditoria", label: "Auditoria", section: "administracao" });
+
+  return (
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <Navigation items={items} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center justify-end gap-3 border-b border-border bg-surface px-4 py-3 sm:px-8">
+          <Link href="/minha-conta" className="text-right text-sm hover:underline">
+            <span className="block font-medium text-foreground">{user.name}</span>
+            <span className="block text-xs text-muted">{ROLE_LABELS[user.role]}</span>
+          </Link>
+          <form action={signOutAction}>
+            <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-brand-50">
+              Sair
+            </button>
+          </form>
+        </header>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+      </div>
+    </div>
+  );
+}

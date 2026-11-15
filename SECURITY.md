@@ -1,0 +1,49 @@
+# Segurança
+
+## O que já está implementado (Etapa 2)
+
+| Proteção | Como funciona | Testado |
+|---|---|---|
+| Sem cadastro público | A rota de cadastro está desligada; contas só são criadas por administradores | ✔ |
+| Senhas | Argon2id (19 MiB, 2 iterações). Nunca em texto puro. Mínimo 12 caracteres com letras e números | ✔ |
+| Convites | Token aleatório de 256 bits, guardado só como hash SHA-256, uso único, 72 h, revogado ao reenviar ou suspender | ✔ |
+| Recuperação de senha | Link de uso único, 30 min, hash no banco, encerra todas as sessões; resposta igual para e-mail existente ou não | ✔ |
+| Bloqueio por tentativas | 5 senhas erradas em 15 min bloqueiam a conta por 15 min (mesmo trocando de IP) + limite por IP | ✔ |
+| Sessões | Cookie `HttpOnly`, `SameSite=Lax`, `Secure` em produção; validade de 12 h; relidas do banco a cada página | ✔ |
+| Suspensão imediata | Suspender ou inativar apaga as sessões na hora e cancela convites pendentes | ✔ |
+| CSRF | Checagem de origem nas rotas de login; Server Actions do Next.js também conferem a origem | ✔ |
+| Permissões | Verificadas no servidor em toda página e em toda ação, não só escondendo botões | ✔ |
+| Último administrador | O sistema impede suspender/rebaixar o último administrador ativo e a própria conta | ✔ |
+| Auditoria | Logins, falhas, bloqueios, cadastros, alterações, suspensões, troca de senha | ✔ |
+| Cabeçalhos HTTP | CSP restrita, `X-Frame-Options: DENY`, `nosniff`, HSTS em produção, sem `X-Powered-By` | ✔ |
+| Banco não exposto | PostgreSQL só na rede interna do Docker; app publicada só em 127.0.0.1 | Config. |
+| Contêiner | Aplicação roda com usuário sem privilégios | Config. |
+| Segredos | Só em variáveis de ambiente (`.env`, fora do Git); validados na inicialização | ✔ |
+| Telemetria | Desligada (Better Auth e Next.js) | Config. |
+| SQL injection | Todas as consultas via Drizzle com parâmetros | Padrão |
+| XSS | React escapa o conteúdo; e-mails escapam HTML; CSP como segunda barreira | Padrão |
+
+## O que nunca é registrado
+
+Senhas, tokens de convite ou de recuperação e (a partir da Etapa 3) conteúdo de documentos.
+
+## Melhorias planejadas
+
+- Etapa 3: validação real de PDFs (assinatura, `qpdf --check`, sem JavaScript embutido), limite de tamanho, PDFs fora da área pública, servidos só a usuários logados.
+- Etapa 3/6: importação por URL com proteção contra SSRF (bloqueio de IPs internos, inclusive após redirecionamentos).
+- Etapa 4: proteção contra *prompt injection* (documentos tratados como dados, nunca como instruções).
+- Etapa 6: política de retenção de auditoria e logs configurável.
+- Etapa 7: revisão de segurança completa e CSP com *nonce* (remover `'unsafe-inline'` de scripts).
+
+> A verificação em duas etapas foi **retirada a pedido do responsável pelo projeto** (15/11/2026).
+> A proteção de acesso passa a depender só da senha; por isso a regra de senha longa, o bloqueio
+> por tentativas e a suspensão imediata são essenciais. Pode ser reativada no futuro, se desejado.
+
+## LGPD
+
+Dados pessoais tratados nesta etapa: nome, e-mail corporativo, departamento, IP e navegador
+de acesso (finalidade: controle de acesso e auditoria). Acesso restrito a administradores.
+
+## Como relatar um problema de segurança
+
+Avise o administrador da plataforma diretamente (não por canais públicos).

@@ -1,0 +1,85 @@
+# Produção: banco + migrações + aplicação + proxy HTTPS.
+# Uso: docker compose up -d   (as variáveis vêm do arquivo .env ao lado deste arquivo)
+# Passo a passo completo em DEPLOYMENT.md.
+name: paluama-inteligencia
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-paluama}
+      POSTGRES_USER: ${POSTGRES_USER:-paluama}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Sem "ports": o banco NÃO fica acessível de fora do servidor.
+    networks: [interno]
+
+  migrate:
+    build: { context: ., target: tools }
+    image: paluama-inteligencia-tools:latest
+    # Também usado para criar o primeiro administrador (ver DEPLOYMENT.md).
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-paluama}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-paluama}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Defina BETTER_AUTH_SECRET no .env}
+      APP_URL: ${APP_URL:?Defina APP_URL no .env}
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+    networks: [interno]
+
+  app:
+    build: { context: ., target: runner }
+    image: paluama-inteligencia:latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-paluama}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-paluama}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Defina BETTER_AUTH_SECRET no .env}
+      APP_URL: ${APP_URL:?Defina APP_URL no .env}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-Central de Inteligência Paluama <nao-responder@paluama.com.br>}
+      TRUSTED_IP_HEADER: x-forwarded-for
+    # Publicado só no próprio servidor (127.0.0.1). Quem recebe a internet é o proxy HTTPS.
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [interno]
+
+  # Proxy HTTPS com certificado automático (Let's Encrypt).
+  # Se o servidor já tiver Nginx/Apache nas portas 80/443 (ex.: WordPress), NÃO ative este
+  # serviço: use o exemplo em infra/nginx.conf.example. Ver DEPLOYMENT.md.
+  caddy:
+    image: caddy:2.10.2
+    restart: unless-stopped
+    profiles: [caddy]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-inteligencia.paluama.com.br}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [app]
+    networks: [interno]
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  interno:

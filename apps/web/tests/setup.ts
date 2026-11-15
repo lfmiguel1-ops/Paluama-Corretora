@@ -1,0 +1,23 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeEach } from "vitest";
+import { getDb, getPool } from "@paluama/db";
+import { setEmailSinkForTests, type OutgoingEmail } from "@/lib/server/email";
+
+/** E-mails "enviados" durante o teste atual. */
+export const sentEmails: OutgoingEmail[] = [];
+
+beforeEach(async () => {
+  sentEmails.length = 0;
+  setEmailSinkForTests((mail) => {
+    sentEmails.push(mail);
+  });
+  await getDb().execute(sql`
+    TRUNCATE users, sessions, accounts, verifications, rate_limits,
+             user_invitations, login_attempts, audit_logs, system_settings
+    RESTART IDENTITY CASCADE
+  `);
+});
+
+afterAll(async () => {
+  await getPool().end();
+});

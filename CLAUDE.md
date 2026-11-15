@@ -1,0 +1,73 @@
+# CLAUDE.md — Regras permanentes do projeto
+
+Central de Inteligência em Seguros Paluama. Plataforma privada de consulta às condições
+contratuais de seguradoras, com respostas fundamentadas em documentos (RAG).
+
+O responsável pelo projeto **não é programador**: explique decisões em linguagem simples,
+em português, e peça aprovação antes de decisões relevantes.
+
+## Regras de execução (obrigatórias)
+
+Antes de cada módulo: objetivo → arquivos → dependências e custos → riscos → aprovação →
+implementar → testar → apresentar resultados → registrar pendências → aguardar autorização.
+
+- Não avançar de etapa sem aprovação. Etapas: 1 Planejamento · 2 Fundação · 3 Biblioteca ·
+  4 Inteligência · 5 Compartilhamento · 6 Administração · 7 Homologação · 8 Produção.
+- Não publicar em produção, alterar infraestrutura de produção ou contratar serviços sem autorização.
+- Não executar ações destrutivas sem autorização. Não criar dados fictícios em produção.
+- Não declarar funcionalidade concluída sem testes passando.
+- Nunca pedir que segredos sejam colados no chat ou em arquivos versionados.
+- Não substituir requisitos obrigatórios por simplificações sem aprovação.
+- Não modificar o WordPress/site institucional.
+
+## Decisões aprovadas
+
+| Tema | Decisão |
+|---|---|
+| Stack | Next.js 16 (App Router) + TypeScript + Tailwind 4, PostgreSQL 16 + pgvector, Docker Compose |
+| Monorepo | npm workspaces: `apps/web` (telas + API), `packages/db` (esquema e migrações). Etapa 3 adiciona `apps/worker` |
+| Banco | Drizzle ORM, migrações SQL versionadas em `packages/db/migrations`, colunas em snake_case |
+| Fila de tarefas (Etapa 3) | pg-boss (fila dentro do PostgreSQL; sem Redis) |
+| Login | Better Auth 1.7 (biblioteca local, sem serviço externo), e-mail + senha, sem cadastro público |
+| Senhas | Argon2id (@node-rs/argon2, parâmetros OWASP), mínimo 12 caracteres com letras e números |
+| 2 etapas (MFA) | **Removido por decisão do responsável (15/11/2026).** Não reintroduzir sem nova aprovação |
+| Perfis | `administrador`, `gestor_documental`, `funcionario` (coluna `users.role`; matriz em `apps/web/src/lib/shared/permissions.ts`) |
+| Situação | `ativo`, `suspenso`, `inativo`. Suspender/inativar apaga as sessões na hora |
+| Cache Components (Next 16) | **Desligado**: aplicação 100% autenticada e dinâmica; simplicidade > otimização de cache |
+| Fontes | Fontes do sistema (sem download do Google Fonts) |
+| Identidade visual | Logotipo oficial em `apps/web/public/marca/` (original em `docs/marca/`); vermelho `#E2001A`, preto e branco; tokens em `globals.css` |
+| IA (Etapa 4) | Claude Opus 5.5 para respostas, Claude Haiku 5.5 para tarefas auxiliares; comparar Sonnet 5.5 na homologação |
+| Citações (Etapa 4) | Modelo cita IDs de trechos; o servidor valida cada ID e monta a referência a partir do banco |
+| Skills do projeto | Instaladas em `.claude/skills/` (Next/React, pgvector, Postgres, Docker Compose, Better Auth) |
+
+## Padrões de código
+
+- Toda autorização é verificada no **servidor**: páginas usam `requireUser()` / `requirePermission()`
+  (`src/lib/server/session.ts`); serviços (`src/lib/server/users.ts`) conferem a permissão de novo.
+- Código só de servidor importa `"server-only"`. Segredos só em variáveis de ambiente (`env()` valida).
+- Erros de regra de negócio: `UserManagementError` com mensagem em português pronta para a tela.
+- Auditoria: `writeAudit()` para toda ação administrativa e de acesso. **Nunca** gravar senha,
+  token ou conteúdo de documento em `details`.
+- Mensagens e telas em português brasileiro. Datas no fuso `America/Sao_Paulo`.
+- Next.js 16 tem mudanças: leia `node_modules/next/dist/docs/` antes de usar APIs novas
+  (ex.: `middleware` virou `proxy`; `params`/`searchParams` são Promises).
+- Better Auth roda os hooks `after` do usuário **antes** dos plugins: a auditoria de login fica no
+  plugin `auditPlugin()`, para ver a resposta final de qualquer plugin adicionado antes dele.
+- Better Auth desliga a checagem de origem em `NODE_ENV=test`; por isso `disableOriginCheck: false`
+  e `disableCSRFCheck: false` são explícitos.
+
+## Comandos
+
+```bash
+npm install                      # dependências
+npm run db:migrate               # aplica migrações (usa DATABASE_URL)
+npm run db:generate              # gera migração após mudar packages/db/src/schema
+npm run dev                      # desenvolvimento (http://localhost:3000)
+npm test                         # testes unitários + integração (banco paluama_test)
+npm run build && npm run test:e2e   # testes no navegador (banco paluama_e2e)
+npm run admin:create -- --nome "Nome" --email pessoa@paluama.com.br
+```
+
+## Pendências conhecidas
+
+Ver seção "Pendências" do `CHANGELOG.md`.

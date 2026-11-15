@@ -1,0 +1,26 @@
+import path from "node:path";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    environment: "node",
+    include: ["tests/integration/**/*.test.ts", "tests/unit/**/*.test.ts"],
+    // Os testes de integração compartilham o banco de testes: rodam um arquivo por vez.
+    fileParallelism: false,
+    setupFiles: ["tests/setup.ts"],
+    testTimeout: 30_000,
+    env: {
+      NODE_ENV: "test",
+      DATABASE_URL:
+        process.env.TEST_DATABASE_URL ?? "postgres://paluama:dev_local_only@localhost:5432/paluama_test",
+      BETTER_AUTH_SECRET: "segredo-apenas-para-testes-automatizados-0123456789",
+      APP_URL: "http://localhost:3000",
+    },
+  },
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "src"),
+      "server-only": path.resolve(import.meta.dirname, "tests/stubs/server-only.ts"),
+    },
+  },
+});

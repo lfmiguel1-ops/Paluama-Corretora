@@ -1,0 +1,122 @@
+# Implantação no servidor da Paluama
+
+> A implantação em produção é a **Etapa 8** e só deve ser feita com autorização expressa.
+> Este guia já fica pronto para que o servidor possa ser preparado e testado com antecedência.
+
+## 0. Diagnóstico (somente leitura)
+
+No servidor, na pasta do projeto:
+
+```bash
+bash infra/scripts/diagnostico-servidor.sh > diagnostico.txt
+```
+
+O arquivo mostra sistema, CPU, memória, disco, Docker, portas ocupadas, se há WordPress/Nginx
+no mesmo servidor, firewall e DNS. Ele **não altera nada** e não contém senhas.
+
+## 1. Requisitos
+
+| Recurso | Mínimo | Recomendado |
+|---|---|---|
+| Sistema | Ubuntu Server 22.04/24.04 ou Debian 12 | Ubuntu Server 24.04 LTS |
+| CPU / Memória | 4 núcleos / 8 GB | 8 núcleos / 16–32 GB |
+| Disco | 150 GB SSD | 500 GB SSD NVMe |
+| Software | Docker Engine + Docker Compose v2 | — |
+| Rede | Portas 80 e 443 liberadas, SSH restrito | Firewall (UFW) + fail2ban |
+
+## 2. DNS
+
+Crie um registro **A** `inteligencia.paluama.com.br` apontando para o IP público do servidor.
+
+## 3. Obter o código e configurar
+
+```bash
+sudo mkdir -p /opt/paluama-inteligencia && sudo chown "$USER" /opt/paluama-inteligencia
+git clone <endereço-do-repositório> /opt/paluama-inteligencia
+cd /opt/paluama-inteligencia
+cp .env.example .env
+chmod 600 .env
+```
+
+Edite o `.env` (por exemplo com `nano .env`) e preencha:
+
+- `POSTGRES_PASSWORD`: gere com `openssl rand -base64 24`
+- `BETTER_AUTH_SECRET`: gere com `openssl rand -base64 32`
+- `APP_URL` / `APP_DOMAIN`: endereço definitivo
+- `SMTP_*` e `MAIL_FROM`: dados do e-mail corporativo (conta remetente dedicada, ex.: `nao-responder@`)
+
+## 4. Escolher o proxy HTTPS
+
+**Caso A — servidor sem outro site (portas 80/443 livres):** use o Caddy incluído.
+
+```bash
+docker compose --profile caddy up -d --build
+```
+
+**Caso B — servidor já tem Nginx/Apache (ex.: WordPress):** não use o Caddy. Suba só a aplicação
+e configure o Nginx existente com `infra/nginx.conf.example` + certificado via certbot.
+
+```bash
+docker compose up -d --build
+```
+
+Em ambos os casos o banco não fica acessível pela internet e a aplicação escuta só em `127.0.0.1:3000`.
+
+## 5. Criar o primeiro administrador
+
+```bash
+docker compose run --rm migrate npm run admin:create -- --nome "Nome Completo" --email pessoa@paluama.com.br
+```
+
+O comando mostra um link de convite (válido por 72 h). Abra-o no navegador, defina a senha e entre.
+Os demais usuários são cadastrados pelo painel **Administração › Usuários**.
+
+## 6. Conferir
+
+```bash
+docker compose ps
+curl -s https://inteligencia.paluama.com.br/api/auth/ok
+```
+
+O segundo comando deve responder `{"ok":true}`.
+
+## 7. Backup (obrigatório antes de liberar usuários)
+
+```bash
+bash infra/scripts/backup.sh
+```
+
+Agende o backup diário (`crontab -e`):
+
+```
+0 2 * * * cd /opt/paluama-inteligencia && bash infra/scripts/backup.sh >> backups/backup.log 2>&1
+```
+
+**Copie a pasta `backups/` para outro local** (outro servidor ou armazenamento externo aprovado).
+Um backup que fica só no mesmo disco não protege contra perda do servidor.
+
+Teste a restauração (não afeta o banco em uso) pelo menos uma vez por mês:
+
+```bash
+bash infra/scripts/restaurar-teste.sh backups/banco_AAAA-MM-DD_HHMMSS.dump
+```
+
+## 8. Atualizar para uma nova versão
+
+```bash
+cd /opt/paluama-inteligencia
+bash infra/scripts/backup.sh
+git pull
+docker compose up -d --build
+```
+
+As migrações do banco rodam automaticamente (serviço `migrate`) antes de a aplicação subir.
+
+## 9. Problemas comuns
+
+| Sintoma | Verificação |
+|---|---|
+| Convites não chegam | Dados `SMTP_*` no `.env`; `docker compose logs app`. O painel mostra o link para copiar quando o e-mail falha |
+| "Configuração inválida no .env" | Uma variável obrigatória está vazia; a mensagem diz qual |
+| Certificado não emitido | DNS ainda não propagou ou portas 80/443 bloqueadas |
+| Todos foram deslogados | `BETTER_AUTH_SECRET` foi alterado |

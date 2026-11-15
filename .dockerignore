@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+!.env.example
+.git
+apps/web/tests/e2e/.mail
+apps/web/tests/e2e/.results
+apps/web/tests/e2e/screenshots
+storage
+backups

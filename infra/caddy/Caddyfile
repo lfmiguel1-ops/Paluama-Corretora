@@ -1,0 +1,18 @@
+# Proxy HTTPS da Central de Inteligência. O certificado é emitido e renovado automaticamente.
+{$APP_DOMAIN} {
+	encode zstd gzip
+	# Limite de upload (os PDFs terão limite próprio, configurável, na Etapa 3).
+	request_body {
+		max_size 120MB
+	}
+	reverse_proxy app:3000 {
+		# Substitui o cabeçalho pelo IP real (o cliente não consegue forjá-lo).
+		header_up X-Forwarded-For {remote_host}
+	}
+	log {
+		output file /data/access.log {
+			roll_size 20MiB
+			roll_keep 10
+		}
+	}
+}

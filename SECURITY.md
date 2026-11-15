@@ -39,6 +39,19 @@
 | Aprovação | Somente gestor documental/administrador; falha crítica não pode ser aprovada; nada vira "histórico" sozinho | ✔ |
 | Auditoria | Envio, aprovação, rejeição, reprocessamento, vigência e catálogo | ✔ |
 
+## Inteligência artificial (Etapa 4)
+
+| Proteção | Como funciona | Testado |
+|---|---|---|
+| Somente documentos aprovados | A busca filtra aprovação, processamento, ramo e (salvo pedido) exclui versões históricas | ✔ |
+| Citações verificáveis | Identificadores inventados pela IA são removidos; a referência vem do banco | ✔ |
+| *Prompt injection* | Trechos marcados como dados; marcação não pode ser "fechada" pelo conteúdo; o modelo não tem ferramentas nem ações | ✔ |
+| CSRF na consulta | A rota confere a origem da chamada; outro site recebe 403 | ✔ |
+| Limites de custo | Consultas por funcionário/dia e teto mensal; consumo registrado por chamada | ✔ |
+| Chave da API | Só no `.env` do servidor (`ANTHROPIC_API_KEY`), nunca no navegador nem no Git | Config. |
+| Modelo de busca local | Os vetores de significado são calculados no próprio servidor (nenhum texto enviado a terceiros para isso) | ✔ |
+| Envio à Anthropic | Somente os trechos relevantes (até 18) e a pergunta; a API comercial não usa os dados para treinar modelos | Política |
+
 ## O que nunca é registrado
 
 Senhas, tokens de convite ou de recuperação e (a partir da Etapa 3) conteúdo de documentos.
@@ -46,7 +59,6 @@ Senhas, tokens de convite ou de recuperação e (a partir da Etapa 3) conteúdo 
 ## Melhorias planejadas
 
 - Etapa 3/6: importação por URL com proteção contra SSRF (bloqueio de IPs internos, inclusive após redirecionamentos).
-- Etapa 4: proteção contra *prompt injection* (documentos tratados como dados, nunca como instruções).
 - Etapa 6: política de retenção de auditoria e logs configurável.
 - Etapa 7: revisão de segurança completa e CSP com *nonce* (remover `'unsafe-inline'` de scripts).
 

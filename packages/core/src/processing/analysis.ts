@@ -113,6 +113,17 @@ export function detectHeading(rawLine: string): string | null {
 // Trechos (chunks)
 // ---------------------------------------------------------------------------
 
+/**
+ * Subitem numerado com título curto no início da linha, ex.: "3.2 Alagamento e inundação: cobre…"
+ * ou "5.1. Danos elétricos – …". Vira subseção da cláusula atual (melhora busca e citação).
+ */
+const SUBITEM = /^(\d{1,2}(?:\.\d{1,2}){1,3})\.?\s+([A-ZÁÂÃÉÊÍÓÔÕÚÇ][^:.;–—]{2,70}?)\s*[:–—]\s*\S/u;
+
+export function detectSubitem(line: string): string | null {
+  const m = line.trim().match(SUBITEM);
+  return m ? `${m[1]} ${m[2].trim()}` : null;
+}
+
 export interface ChunkInputPage {
   pageNumber: number;
   text: string;
@@ -127,9 +138,13 @@ export interface Chunk {
   wordCount: number;
 }
 
-export const CHUNK_TARGET_WORDS = 380;
-export const CHUNK_MAX_WORDS = 550;
-export const CHUNK_OVERLAP_WORDS = 50;
+/**
+ * ~220 palavras ≈ 1.400 caracteres: cabe inteiro no modelo de significado (que lê até ~512
+ * "pedaços de palavra") e deixa as citações mais precisas.
+ */
+export const CHUNK_TARGET_WORDS = 220;
+export const CHUNK_MAX_WORDS = 300;
+export const CHUNK_OVERLAP_WORDS = 40;
 
 interface Paragraph {
   text: string;
@@ -173,7 +188,7 @@ function splitLong(p: Paragraph): Paragraph[] {
 }
 
 /**
- * Divide o documento em trechos de ~380 palavras, sem misturar seções diferentes,
+ * Divide o documento em trechos de ~220 palavras, sem misturar seções diferentes,
  * guardando as páginas físicas de início e fim e o título da seção.
  */
 export function buildChunks(pages: ChunkInputPage[]): { chunks: Chunk[]; sectionCount: number } {
@@ -181,6 +196,7 @@ export function buildChunks(pages: ChunkInputPage[]): { chunks: Chunk[]; section
   const blocks: Block[] = [{ section: null, paragraphs: [] }];
   const sections = new Set<string>();
   let pendingHeading: string | null = null;
+  let mainSection: string | null = null;
 
   for (const page of pages) {
     const paragraphs = page.text
@@ -192,6 +208,12 @@ export function buildChunks(pages: ChunkInputPage[]): { chunks: Chunk[]; section
         const out: string[] = [];
         let current: string[] = [];
         for (const line of lines) {
+          if (detectSubitem(line) && current.length) {
+            // Subitem numerado começa um novo parágrafo.
+            out.push(current.join(" "));
+            current = [line];
+            continue;
+          }
           if (detectHeading(line)) {
             if (current.length) out.push(current.join(" "));
             out.push(line);
@@ -211,16 +233,26 @@ export function buildChunks(pages: ChunkInputPage[]): { chunks: Chunk[]; section
       if (heading) {
         // Junta "CLÁUSULA 5" + "RISCOS EXCLUÍDOS" quando vêm em linhas separadas.
         if (pendingHeading && pendingHeading.length < 25) {
+          sections.delete(pendingHeading);
           pendingHeading = `${pendingHeading} – ${heading}`;
           blocks[blocks.length - 1].section = pendingHeading;
+          sections.add(pendingHeading);
+          mainSection = pendingHeading;
           continue;
         }
         pendingHeading = heading;
+        mainSection = heading;
         blocks.push({ section: heading, paragraphs: [] });
         sections.add(heading);
         continue;
       }
       pendingHeading = null;
+      const subitem = detectSubitem(text);
+      if (subitem) {
+        const section = mainSection ? `${mainSection} › ${subitem}` : subitem;
+        blocks.push({ section, paragraphs: [] });
+        sections.add(section);
+      }
       for (const piece of splitLong({ text, page: page.pageNumber, words: wordCount(text) })) {
         blocks[blocks.length - 1].paragraphs.push(piece);
       }

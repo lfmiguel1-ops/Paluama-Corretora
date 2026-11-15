@@ -25,4 +25,6 @@ export const AUDIT_LABELS: Record<string, string> = {
   "document.reject": "Rejeitou versão de documento",
   "document.reprocess": "Pediu reprocessamento de documento",
   "document.validity": "Alterou a vigência de documento",
+  "ai.consult": "Fez consulta com IA",
+  "glossary.save": "Alterou o glossário",
 };

@@ -44,6 +44,11 @@ Edite o `.env` (por exemplo com `nano .env`) e preencha:
 - `BETTER_AUTH_SECRET`: gere com `openssl rand -base64 32`
 - `APP_URL` / `APP_DOMAIN`: endereço definitivo
 - `SMTP_*` e `MAIL_FROM`: dados do e-mail corporativo (conta remetente dedicada, ex.: `nao-responder@`)
+- `ANTHROPIC_API_KEY`: chave da API do Claude (criada em console.anthropic.com, com limite de gasto
+  configurado lá). Sem ela, a consulta funciona só mostrando os trechos encontrados.
+
+A montagem das imagens baixa uma vez o modelo gratuito de busca por significado (~280 MB) do Hugging Face;
+depois disso o servidor não depende dele.
 
 Crie a pasta privada dos PDFs (fora de qualquer pasta pública) com o dono usado pelos contêineres:
 

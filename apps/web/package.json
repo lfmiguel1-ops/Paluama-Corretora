@@ -13,6 +13,7 @@
     "admin:create": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/create-admin.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
     "@node-rs/argon2": "^2.2.2",
     "@paluama/core": "^0.1.0",
     "@paluama/db": "^0.1.0",
@@ -21,6 +22,8 @@
     "nodemailer": "^10.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },

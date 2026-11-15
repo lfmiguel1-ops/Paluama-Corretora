@@ -213,3 +213,19 @@ export async function validityAction(versionId: string, _prev: FormState, f: For
     return { success: "Vigência atualizada." };
   });
 }
+
+// --- Glossário ---------------------------------------------------------------
+
+export async function saveGlossaryAction(id: string | null, _prev: FormState, f: FormData): Promise<FormState> {
+  const a = await actor("documents.manage");
+  const { saveGlossaryTerm } = await import("@/lib/server/library/glossary");
+  return guard(async () => {
+    await saveGlossaryTerm(
+      { term: text(f, "term"), relatedTerms: text(f, "relatedTerms"), note: optional(f, "note"), active: id ? checked(f, "active") : true },
+      a,
+      id ?? undefined,
+    );
+    revalidatePath("/biblioteca/glossario");
+    return { success: id ? "Termo atualizado." : "Termo incluído." };
+  });
+}

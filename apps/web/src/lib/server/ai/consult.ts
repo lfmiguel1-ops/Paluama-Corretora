@@ -1,0 +1,301 @@
+import "server-only";
+import { and, eq, gte, sql } from "drizzle-orm";
+import { z } from "zod";
+import {
+  aiUsageLogs,
+  CONSULT_MODES,
+  conversations,
+  getDb,
+  insuranceLines,
+  insurers,
+  messages,
+  messageSources,
+  type ConsultFilters,
+  type MessageStatus,
+  type RetrievalInfo,
+} from "@paluama/db";
+import { writeAudit } from "../audit";
+import { validateCitations } from "./citations";
+import { getLlm, type QueryAnalysis } from "./llm";
+import { buildUserMessage, citationLabel, SYSTEM_PROMPT } from "./prompt";
+import { hybridSearch, normalize, type RetrievedChunk } from "./search";
+import { estimateCostUsd, getAiSettings, isAiConfigured, type UsageRecord } from "./settings";
+
+/** Erro com mensagem pronta para o funcionário. */
+export class ConsultError extends Error {}
+
+export const consultInputSchema = z.object({
+  question: z.string().trim().min(5, "Escreva a pergunta (pelo menos 5 caracteres).").max(2000, "Pergunta muito longa (máximo 2.000 caracteres)."),
+  lineId: z.uuid("Escolha o ramo."),
+  insurerIds: z.array(z.uuid()).max(20, "Selecione no máximo 20 seguradoras.").default([]),
+  productId: z.uuid().nullable().default(null),
+  mode: z.enum(CONSULT_MODES).default("todas"),
+  includeHistorical: z.boolean().default(false),
+});
+export type ConsultInput = z.input<typeof consultInputSchema>;
+
+export interface SourceView {
+  label: string;
+  versionId: string | null;
+  insurerName: string;
+  productNames: string | null;
+  documentTitle: string;
+  documentType: string;
+  versionLabel: string;
+  validityStatus: string;
+  pageStart: number;
+  pageEnd: number;
+  printedPageStart: string | null;
+  sectionTitle: string | null;
+  excerpt: string;
+}
+
+export type ConsultEvent =
+  | { type: "inicio"; conversationId: string }
+  | { type: "status"; text: string }
+  | { type: "texto"; delta: string }
+  | {
+      type: "fim";
+      messageId: string;
+      status: MessageStatus;
+      text: string;
+      sources: SourceView[];
+      warnings: string[];
+      insurersWithoutDocuments: string[];
+    }
+  | { type: "erro"; message: string };
+
+export const AI_DISCLAIMER =
+  "Conteúdo gerado por IA com base nos documentos identificados. Valide antes de fundamentar uma decisão contratual.";
+
+async function checkLimits(userId: string, dailyLimit: number, monthlyBudgetUsd: number) {
+  const db = getDb();
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const startOfMonth = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), 1);
+  const [today] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(aiUsageLogs)
+    .where(and(eq(aiUsageLogs.userId, userId), eq(aiUsageLogs.operation, "resposta"), gte(aiUsageLogs.createdAt, startOfDay)));
+  if ((today?.n ?? 0) >= dailyLimit) {
+    throw new ConsultError(`Você atingiu o limite de ${dailyLimit} consultas com IA por dia. O limite é renovado amanhã.`);
+  }
+  const [month] = await db
+    .select({ total: sql<string>`coalesce(sum(cost_usd), 0)::text` })
+    .from(aiUsageLogs)
+    .where(gte(aiUsageLogs.createdAt, startOfMonth));
+  if (Number(month?.total ?? 0) >= monthlyBudgetUsd) {
+    throw new ConsultError("O limite mensal de uso da IA foi atingido. Avise o administrador da plataforma.");
+  }
+}
+
+async function logUsage(userId: string, messageId: string | null, operation: "analise_pergunta" | "resposta", usage: UsageRecord, status: "ok" | "erro" | "recusa") {
+  await getDb().insert(aiUsageLogs).values({
+    userId,
+    messageId,
+    operation,
+    model: usage.model,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    cacheReadTokens: usage.cacheReadTokens,
+    cacheWriteTokens: usage.cacheWriteTokens,
+    costUsd: estimateCostUsd(usage).toFixed(6),
+    status,
+    durationMs: usage.durationMs,
+  });
+}
+
+function toSourceView(label: string, c: RetrievedChunk): SourceView {
+  return {
+    label,
+    versionId: c.versionId,
+    insurerName: c.insurerName,
+    productNames: c.productNames,
+    documentTitle: c.documentTitle,
+    documentType: c.documentType,
+    versionLabel: c.versionLabel,
+    validityStatus: c.validityStatus,
+    pageStart: c.pageStart,
+    pageEnd: c.pageEnd,
+    printedPageStart: c.printedPageStart,
+    sectionTitle: c.sectionTitle,
+    excerpt: c.content.length > 700 ? `${c.content.slice(0, 700)}…` : c.content,
+  };
+}
+
+/** Seguradoras citadas na pergunta, quando o funcionário não escolheu nenhuma. */
+async function matchInsurers(names: string[]): Promise<string[]> {
+  if (names.length === 0) return [];
+  const all = await getDb().select({ id: insurers.id, name: insurers.name }).from(insurers).where(eq(insurers.active, true));
+  const wanted = names.map(normalize).filter((n) => n.length >= 3);
+  return all
+    .filter((i) => {
+      const n = normalize(i.name);
+      return wanted.some((w) => n.includes(w) || w.includes(n));
+    })
+    .map((i) => i.id);
+}
+
+/**
+ * Executa uma consulta completa. Os eventos são enviados à tela à medida que acontecem.
+ * Ordem: limites → registro da pergunta → análise (Haiku) → busca → resposta (Opus) → citações → registro.
+ */
+export async function runConsult(
+  user: { id: string; role: string },
+  rawInput: ConsultInput,
+  emit: (event: ConsultEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const parsed = consultInputSchema.safeParse(rawInput);
+  if (!parsed.success) throw new ConsultError(parsed.error.issues[0]?.message ?? "Dados inválidos.");
+  const input = parsed.data;
+  const db = getDb();
+  const line = await db.query.insuranceLines.findFirst({ where: eq(insuranceLines.id, input.lineId) });
+  if (!line) throw new ConsultError("Ramo não encontrado.");
+
+  const settings = await getAiSettings();
+  const aiOn = isAiConfigured();
+  if (aiOn) await checkLimits(user.id, settings.dailyQueriesPerUser, settings.monthlyBudgetUsd);
+
+  const filters: ConsultFilters = {
+    lineId: input.lineId,
+    insurerIds: input.insurerIds,
+    productId: input.productId,
+    mode: input.mode,
+    includeHistorical: input.includeHistorical,
+  };
+  const [conversation] = await db
+    .insert(conversations)
+    .values({ userId: user.id, title: input.question.slice(0, 160), lineId: input.lineId, filters })
+    .returning({ id: conversations.id });
+  await db.insert(messages).values({ conversationId: conversation.id, role: "user", content: input.question });
+  emit({ type: "inicio", conversationId: conversation.id });
+
+  // 1. Análise da pergunta (modelo auxiliar, barato). Se falhar, a consulta segue sem ela.
+  let analysis: QueryAnalysis | null = null;
+  if (aiOn) {
+    emit({ type: "status", text: "Analisando a pergunta…" });
+    try {
+      const result = await getLlm().analyze(input.question, { lineName: line.name, model: settings.auxModel });
+      analysis = result.analysis;
+      await logUsage(user.id, null, "analise_pergunta", result.usage, "ok");
+      if (filters.insurerIds.length === 0) {
+        const mentioned = await matchInsurers(analysis.seguradorasMencionadas);
+        if (mentioned.length) filters.insurerIds = mentioned;
+      }
+    } catch (error) {
+      console.error("[consulta] falha na análise da pergunta", error);
+    }
+  }
+
+  // 2. Busca híbrida nos documentos aprovados.
+  emit({ type: "status", text: "Buscando nos documentos aprovados…" });
+  const search = await hybridSearch({
+    question: input.question,
+    filters,
+    extraTerms: analysis?.termosTecnicos.slice(0, 8) ?? [],
+    maxChunks: settings.maxChunks,
+  });
+  const labels = search.chunks.map((_, i) => citationLabel(i));
+  const byLabel = new Map(search.chunks.map((c, i) => [labels[i], c]));
+  const retrieval: RetrievalInfo = {
+    analysis: analysis as Record<string, unknown> | null,
+    chunksSent: search.chunks.length,
+    insurersInScope: search.insurersInScope,
+    insurersWithoutDocuments: search.insurersWithoutDocuments,
+    invalidCitations: [],
+    warnings: [...search.warnings],
+  };
+
+  const finish = async (status: MessageStatus, text: string, sourceLabels: string[], model: string | null, error?: string) => {
+    const [assistant] = await db
+      .insert(messages)
+      .values({ conversationId: conversation.id, role: "assistant", content: text, status, model, error, retrieval })
+      .returning({ id: messages.id });
+    const sources = sourceLabels.map((label) => toSourceView(label, byLabel.get(label)!));
+    if (sources.length) {
+      await db.insert(messageSources).values(
+        sources.map((s, position) => {
+          const chunk = byLabel.get(s.label)!;
+          return { ...s, messageId: assistant.id, citationLabel: s.label, position, chunkId: chunk.id, excerpt: s.excerpt };
+        }),
+      );
+    }
+    emit({
+      type: "fim",
+      messageId: assistant.id,
+      status,
+      text,
+      sources,
+      warnings: retrieval.warnings,
+      insurersWithoutDocuments: search.insurersWithoutDocuments,
+    });
+    return assistant.id;
+  };
+
+  // 3a. Sem trechos: não gasta IA; informa claramente.
+  if (search.chunks.length === 0) {
+    const parts = ["Não identificado na documentação consultada: nenhum documento aprovado e aplicável trouxe trechos relacionados à pergunta."];
+    if (search.insurersInScope.length === 0) parts.push("Não há documentos aprovados para os filtros escolhidos (ramo, seguradoras ou produto).");
+    if (search.insurersWithoutDocuments.length) parts.push(`Sem documentos aprovados: ${search.insurersWithoutDocuments.join(", ")}.`);
+    parts.push("Tente reformular a pergunta, ampliar os filtros ou verificar se os documentos necessários foram enviados e aprovados.");
+    await finish("sem_evidencia", parts.join("\n\n"), [], null);
+    return;
+  }
+
+  // 3b. IA ainda não configurada: mostra os trechos mais relevantes encontrados.
+  if (!aiOn) {
+    await finish(
+      "sem_ia",
+      "A integração com a IA ainda não foi configurada neste servidor. Abaixo estão os trechos mais relevantes encontrados nos documentos aprovados, para consulta direta.",
+      labels.slice(0, 8),
+      null,
+    );
+    return;
+  }
+
+  // 4. Resposta fundamentada, em tempo real.
+  emit({ type: "status", text: `Analisando ${search.chunks.length} trecho(s) de ${new Set(search.chunks.map((c) => c.insurerName)).size} seguradora(s)…` });
+  const userMessage = buildUserMessage({
+    question: input.question,
+    lineName: line.name,
+    mode: input.mode,
+    insurersInScope: search.insurersInScope.filter((s) => s.chunks > 0).map((s) => s.name),
+    insurersWithoutDocuments: search.insurersWithoutDocuments,
+    relatedTerms: search.expansionTerms,
+    chunks: search.chunks,
+  });
+
+  let answer;
+  try {
+    answer = await getLlm().answer(
+      { model: settings.answerModel, effort: settings.effort, system: SYSTEM_PROMPT, user: userMessage },
+      (delta) => emit({ type: "texto", delta }),
+      signal,
+    );
+  } catch (error) {
+    console.error("[consulta] falha na resposta da IA", error);
+    await finish("erro", "Não foi possível gerar a resposta agora. Tente novamente em alguns instantes.", [], settings.answerModel, String((error as Error)?.message ?? error).slice(0, 500));
+    return;
+  }
+
+  if (answer.stopReason === "refusal") {
+    await logUsage(user.id, null, "resposta", answer.usage, "recusa");
+    await finish("erro", "A IA não conseguiu responder a esta pergunta. Reformule a pergunta ou consulte os documentos diretamente.", [], answer.usage.model);
+    return;
+  }
+
+  const checked = validateCitations(answer.text, new Set(labels));
+  retrieval.invalidCitations = checked.invalid;
+  if (checked.invalid.length) {
+    retrieval.warnings.push("Algumas referências geradas pela IA não correspondiam aos trechos consultados e foram removidas.");
+  }
+  if (checked.cited.length === 0) {
+    retrieval.warnings.push("A resposta não citou nenhuma fonte: trate o conteúdo com cautela e confira nos documentos.");
+  }
+  if (answer.stopReason === "max_tokens") retrieval.warnings.push("A resposta foi interrompida por ser longa demais.");
+
+  const messageId = await finish(checked.cited.length ? "concluida" : "sem_evidencia", checked.text, checked.cited, answer.usage.model);
+  await logUsage(user.id, messageId, "resposta", answer.usage, "ok");
+  await writeAudit({ action: "ai.consult", actorUserId: user.id, targetType: "message", targetId: messageId, details: { chunks: search.chunks.length, cited: checked.cited.length } });
+}

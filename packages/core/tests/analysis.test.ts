@@ -3,6 +3,7 @@ import {
   analyzePage,
   buildChunks,
   detectHeading,
+  detectSubitem,
   findPrintedPageLabel,
   needsOcr,
   parseTesseractTsv,
@@ -84,6 +85,21 @@ describe("trechos", () => {
     expect(chunks[1]).toMatchObject({ sectionTitle: "CLÁUSULA 2 – COBERTURA", pageStart: 2, pageEnd: 2 });
     expect(chunks[1].content.startsWith("CLÁUSULA 2 – COBERTURA")).toBe(true);
   });
+  it("subitens numerados viram subseções da cláusula", () => {
+    const { chunks } = buildChunks([
+      {
+        pageNumber: 4,
+        text: `CLÁUSULA 3 – COBERTURAS ADICIONAIS\n\n3.1 Danos elétricos: cobre danos a equipamentos.\n3.2 Alagamento e inundação: cobre danos por água de chuva.`,
+      },
+    ]);
+    expect(chunks.map((c) => c.sectionTitle)).toEqual([
+      "CLÁUSULA 3 – COBERTURAS ADICIONAIS › 3.1 Danos elétricos",
+      "CLÁUSULA 3 – COBERTURAS ADICIONAIS › 3.2 Alagamento e inundação",
+    ]);
+    expect(detectSubitem("12.000,00 de franquia: valor")).toBeNull();
+    expect(detectSubitem("Cláusula comum sem número: texto")).toBeNull();
+  });
+
   it("junta título partido em duas linhas", () => {
     const { chunks } = buildChunks([{ pageNumber: 1, text: `CLÁUSULA 5\nRISCOS EXCLUÍDOS\n\n${long(30)}` }]);
     expect(chunks[0].sectionTitle).toBe("CLÁUSULA 5 – RISCOS EXCLUÍDOS");
@@ -91,8 +107,8 @@ describe("trechos", () => {
   it("divide seções longas com sobreposição e sem trecho só de sobreposição", () => {
     const { chunks } = buildChunks([{ pageNumber: 3, text: Array.from({ length: 12 }, () => long(100)).join("\n\n") }]);
     expect(chunks.length).toBeGreaterThan(2);
-    for (const c of chunks) expect(c.wordCount).toBeLessThanOrEqual(550);
-    expect(chunks.at(-1)!.wordCount).toBeGreaterThan(50);
+    for (const c of chunks) expect(c.wordCount).toBeLessThanOrEqual(300);
+    expect(chunks.at(-1)!.wordCount).toBeGreaterThan(40);
   });
 });
 

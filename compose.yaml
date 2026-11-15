@@ -51,6 +51,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Central de Inteligência Paluama <nao-responder@paluama.com.br>}
       TRUSTED_IP_HEADER: x-forwarded-for
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+      # Chave da API do Claude (Anthropic). Sem ela, a consulta mostra só os trechos encontrados.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       # PDFs originais: pasta privada do servidor, compartilhada com o worker.
       - ${STORAGE_HOST_DIR:-./storage}:/data/storage

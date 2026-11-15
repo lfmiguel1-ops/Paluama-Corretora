@@ -74,10 +74,21 @@ A fila de processamento fica no esquema `pgboss`, criado e mantido pela bibliote
 | `document_sources` | Campos `source_type`/`source_url` na versão | Basta para o upload; a importação por URL (Etapa 6) pode ampliar |
 | `glossary_terms` | Etapa 4 | Usado pela pesquisa |
 
+## Tabelas da Etapa 4 (inteligência)
+
+| Tabela | Finalidade | Campos principais |
+|---|---|---|
+| `document_chunks.embedding` | Vetor de significado do trecho | `vector(768)`, índice HNSW (distância de cosseno) |
+| `glossary_terms` | Termos e termos relacionados (ampliam a busca; não são equivalentes) | termo (único), relacionados, observação, ativo |
+| `conversations` | Cada consulta | funcionário, título, ramo, filtros usados |
+| `messages` | Pergunta e resposta | papel, conteúdo, situação (concluída/sem evidência/erro/sem IA), modelo, dados da busca (trechos enviados, seguradoras sem documento, citações inválidas, avisos) |
+| `message_sources` | Fontes citadas | rótulo (T1…), cópia de seguradora, produtos, documento, tipo, versão, vigência, páginas física/impressa, seção e trecho |
+| `answer_feedback` | Avaliação da resposta | útil / não ajudou / incorreta, comentário |
+| `ai_usage_logs` | Consumo da IA | operação, modelo, tokens (entrada, saída, cache), custo estimado (US$), situação, duração |
+
 ## Próximas etapas
 
-Etapa 4: coluna de embeddings (pgvector) em `document_chunks`, `glossary_terms`.
-Etapas 4–6: `conversations`, `messages`, `message_sources`, `answer_feedback`, `shared_answers`,
+Etapas 5–6: `conversations`, `messages`, `message_sources`, `answer_feedback`, `shared_answers`,
 `email_delivery_logs`, `ai_usage_logs`.
 
 Os PDFs **não** ficam no banco: ficam numa pasta privada do servidor, nomeados pelo hash SHA-256.

@@ -26,7 +26,9 @@ export type AuditAction =
   | "document.approve"
   | "document.reject"
   | "document.reprocess"
-  | "document.validity";
+  | "document.validity"
+  | "ai.consult"
+  | "glossary.save";
 
 export interface AuditEntry {
   action: AuditAction;

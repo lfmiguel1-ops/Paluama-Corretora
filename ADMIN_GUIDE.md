@@ -26,7 +26,17 @@ grave). Atenção especial a tabelas, valores em R$ e percentuais.
 - **Reprocessar**: refaz a extração; a versão volta para revisão.
 - Documentos com **Falha crítica** não podem ser aprovados: envie um arquivo melhor.
 
-Só versões **aprovadas** são usadas nas consultas (Etapa 4).
+Só versões **aprovadas** são usadas nas consultas.
+
+**6. Glossário** (Biblioteca › Glossário): ligue palavras do dia a dia aos termos das condições gerais
+(ex.: *enchente* → alagamento, inundação, danos por água). Isso ajuda a busca a encontrar os trechos certos.
+Os termos relacionados **não** são tratados como equivalentes nas respostas.
+
+## Custos e limites da IA
+
+Padrões: 60 consultas por funcionário por dia e teto de US$ 300 por mês (ao atingir, novas consultas são
+bloqueadas e o administrador deve ser avisado). Cada chamada fica registrada com tokens e custo estimado.
+A tela para ajustar esses valores e os relatórios de consumo chegam na Etapa 6.
 
 ## Perfis de acesso
 

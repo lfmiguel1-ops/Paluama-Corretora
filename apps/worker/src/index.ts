@@ -2,7 +2,7 @@
  * Worker da Central de Inteligência: executa, em segundo plano, o processamento dos PDFs
  * (validação, OCR, extração de texto, trechos). Nunca bloqueia o site.
  *
- * Variáveis: DATABASE_URL, STORAGE_DIR, WORKER_CONCURRENCY (padrão 1), WORKER_HEALTH_PORT (padrão 3001).
+ * Variáveis: DATABASE_URL, STORAGE_DIR, MODEL_CACHE_DIR, WORKER_CONCURRENCY (padrão 1), WORKER_HEALTH_PORT (padrão 3001).
  */
 import { existsSync } from "node:fs";
 import http from "node:http";
@@ -17,6 +17,7 @@ if (!process.env.DATABASE_URL) {
 const { documentVersions, getDb, getPool } = await import("@paluama/db");
 const { enqueueProcessing, getBoss, PROCESS_DOCUMENT_QUEUE, stopBoss } = await import("@paluama/core/queue");
 const { processVersion } = await import("@paluama/core/processing");
+const { embedMissingChunks } = await import("@paluama/core/embeddings");
 type ProcessDocumentJob = import("@paluama/core/queue").ProcessDocumentJob;
 
 const concurrency = Math.max(1, Number(process.env.WORKER_CONCURRENCY ?? 1));
@@ -31,6 +32,16 @@ await boss.work<ProcessDocumentJob>(
   async ([job]) => {
     const started = Date.now();
     const outcome = await processVersion(job.data.versionId);
+    if (outcome === "processado") {
+      // Vetores de significado para a busca. Se falhar, a varredura tenta de novo depois;
+      // a busca por palavras funciona mesmo sem eles.
+      try {
+        const n = await embedMissingChunks(job.data.versionId);
+        console.log(`[worker] versão ${job.data.versionId}: ${n} trecho(s) indexado(s) por significado`);
+      } catch (error) {
+        console.error("[worker] falha ao calcular vetores", error);
+      }
+    }
     processed += 1;
     lastJobAt = new Date();
     console.log(`[worker] versão ${job.data.versionId}: ${outcome} em ${Math.round((Date.now() - started) / 1000)} s`);
@@ -59,6 +70,8 @@ async function sweep() {
     .limit(500);
   for (const { id } of stuck) await enqueueProcessing(id);
   if (stuck.length) console.log(`[worker] ${stuck.length} versão(ões) recolocada(s) na fila`);
+  const embedded = await embedMissingChunks(undefined, 500);
+  if (embedded) console.log(`[worker] ${embedded} trecho(s) pendente(s) indexado(s) por significado`);
 }
 await sweep();
 const sweepTimer = setInterval(() => sweep().catch((e) => console.error("[worker] varredura", e)), 10 * 60 * 1000);

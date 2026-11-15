@@ -22,6 +22,20 @@ Etapa 4+: app/worker ──▶ API do Claude (Anthropic) e provedor de embedding
 - **Processamento pesado** (validação, OCR, extração de PDFs) roda num serviço separado
   (`apps/worker`), para nunca deixar o site lento.
 
+## Consulta com IA
+
+1. A tela envia ramo, seguradoras, produto, tipo de consulta e pergunta para `POST /api/consultas`
+   (login, permissão e origem conferidos no servidor). A resposta chega em tempo real.
+2. Limites: consultas por funcionário/dia e teto de gasto mensal (`ai_usage_logs`).
+3. **Análise da pergunta** (Claude Haiku 5.5): seguradoras citadas e termos técnicos para a busca.
+4. **Busca híbrida** só em versões aprovadas (vigentes primeiro): textual + por significado (modelo local),
+   glossário de termos relacionados, cota por seguradora em comparações.
+5. Sem trechos → resposta "Não identificado na documentação consultada", sem gastar IA.
+6. **Resposta** (Claude Opus 5.5) com as regras obrigatórias; cada trecho vai identificado como `[T1]…`.
+7. **Citações validadas** pelo servidor; fontes (seguradora, produto, documento, versão, vigência, página
+   física/impressa, seção) gravadas em `message_sources`; consumo e custo em `ai_usage_logs`.
+8. Avaliação da resposta pelo funcionário (`answer_feedback`) para a homologação.
+
 ## Processamento de um PDF
 
 1. **Envio** (site): extensão `.pdf`, assinatura `%PDF-`, tamanho máximo, hash SHA-256
@@ -36,7 +50,9 @@ Etapa 4+: app/worker ──▶ API do Claude (Anthropic) e provedor de embedding
    - páginas sem texto → imagem a 300 DPI (`pdftoppm`) → Tesseract em português, com confiança por página;
    - alertas por página: sem texto, OCR fraco/crítico, valores (R$/%) com baixa confiança, possível tabela, texto ruidoso;
    - número impresso da folha, quando diferente da posição física;
-   - cláusulas/seções e trechos de ~380 palavras com sobreposição, sem misturar seções, com páginas de início/fim;
+   - cláusulas/seções e subitens numerados (ex.: "3.2 Alagamento"); trechos de ~220 palavras (cabem inteiros
+     no modelo de significado), com sobreposição, sem misturar seções, com páginas de início/fim;
+   - vetores de significado de cada trecho (modelo local), calculados logo após a extração;
    - veredito: *Apto*, *Apto com ressalvas* ou *Falha crítica* → *Aguardando revisão*.
 4. **Revisão** (site): página original e texto extraído lado a lado; aprovar (com vigência), rejeitar
    (com motivo) ou reprocessar. Nada vira "histórico" sem o revisor pedir.

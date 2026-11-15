@@ -1,5 +1,32 @@
 # Histórico de mudanças
 
+## [0.4.0] — Etapa 4: Inteligência — 2026-11-15
+
+### Adicionado
+- Busca por significado **gratuita e local** (modelo multilingual-e5-base, 768 dimensões) com índice pgvector;
+  vetores calculados pelo worker após a extração e, para pendentes, na varredura periódica.
+- Busca híbrida: palavras (PostgreSQL, português) + significado, combinadas por RRF; só documentos aprovados;
+  vigentes primeiro; históricos só sob pedido; cota por seguradora em comparações.
+- Glossário de termos relacionados (Biblioteca › Glossário).
+- Análise da pergunta (Claude Haiku 5.5): seguradoras citadas e termos técnicos para a busca.
+- Respostas do Claude Opus 5.5 em tempo real, com as regras obrigatórias da especificação (seção 13),
+  tabela comparativa, "Não identificado na documentação consultada" e pontos de atenção.
+- Citações verificadas pelo servidor (identificadores inventados são removidos) e fontes completas com
+  página física/impressa, seção e link para o PDF na página.
+- Sem chave da API configurada, a consulta mostra os trechos encontrados (útil para testar a biblioteca).
+- Registro de consumo e custo estimado por chamada; limite diário por funcionário e teto mensal.
+- Avaliação das respostas pelos funcionários.
+- Modelo de busca embutido nas imagens Docker (o servidor não depende do Hugging Face no dia a dia).
+
+### Alterado
+- Trechos menores (~220 palavras), que cabem inteiros no modelo de significado, e subitens numerados
+  (ex.: "3.2 Alagamento e inundação") reconhecidos como subseções, o que deixa as citações mais precisas.
+
+### Observado nos testes
+- O modelo gratuito, sozinho, não relaciona bem palavras do dia a dia aos termos técnicos (ex.: "enchente" →
+  "alagamento"). A busca híbrida, o glossário e a análise da pergunta compensam. Comparar com o Voyage AI
+  na homologação, com documentos reais.
+
 ## [0.3.0] — Etapa 3: Biblioteca — 2026-11-15
 
 ### Adicionado
@@ -73,4 +100,6 @@
 | Construir e testar as imagens Docker (site e worker) | Máquina com Docker ativo (indisponível neste ambiente de desenvolvimento) |
 | Testar o OCR com PDFs reais das seguradoras (hoje com amostras fictícias) | Amostra de 10 a 20 PDFs reais |
 | Importação por URL pública com proteção contra SSRF | Etapa 6, conforme o cronograma |
-| Busca por significado (embeddings) e glossário de termos | Etapa 4 |
+| Testar respostas reais do Claude (os testes automáticos usam IA simulada) | Chave da API configurada no servidor |
+| Comparar o modelo gratuito com o Voyage AI | Homologação, com documentos e perguntas reais |
+| Tela de parâmetros da IA (modelos, limites) e relatórios de consumo | Etapa 6 |

@@ -12,7 +12,8 @@ export default async function globalSetup() {
   await client.query(`TRUNCATE users, sessions, accounts, verifications, rate_limits,
     user_invitations, login_attempts, audit_logs, system_settings, insurers, insurance_lines,
     insurance_modalities, insurance_products, documents, document_products, document_versions,
-    document_pages, document_chunks, document_processing_jobs, document_approvals RESTART IDENTITY CASCADE`);
+    document_pages, document_chunks, document_processing_jobs, document_approvals, glossary_terms,
+    conversations, messages, message_sources, answer_feedback, ai_usage_logs RESTART IDENTITY CASCADE`);
   await client.end();
 
   const output = execFileSync(
@@ -40,5 +41,9 @@ export function e2eEnv() {
     WORKER_HEALTH_PORT: "3101",
     // Os testes fazem muitos logins seguidos da mesma máquina.
     AUTH_SIGNIN_RATE_LIMIT: "200",
+    MODEL_CACHE_DIR: path.resolve(import.meta.dirname, "../../../../.cache-modelos"),
+    EMBEDDING_ALLOW_DOWNLOAD: "false",
+    // Sem chave: a consulta mostra os trechos encontrados (nenhuma chamada real à IA nos testes).
+    ANTHROPIC_API_KEY: "",
   };
 }

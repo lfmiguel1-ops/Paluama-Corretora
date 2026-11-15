@@ -79,7 +79,9 @@ describe("processamento de PDFs", () => {
     expect(version.qualityStatus).toBe("apto_com_ressalvas");
 
     const titles = chunks.map((c) => c.sectionTitle);
-    expect(titles).toEqual(expect.arrayContaining(["CLÁUSULA 5 – RISCOS EXCLUÍDOS", "CLÁUSULA 3 – COBERTURAS ADICIONAIS"]));
+    expect(titles).toEqual(
+      expect.arrayContaining(["CLÁUSULA 5 – RISCOS EXCLUÍDOS", "CLÁUSULA 3 – COBERTURAS ADICIONAIS › 3.2 Alagamento e inundação"]),
+    );
     const exclusions = chunks.find((c) => c.sectionTitle === "CLÁUSULA 5 – RISCOS EXCLUÍDOS")!;
     expect(exclusions.pageStart).toBe(2);
     expect(exclusions.contextHeader).toContain("Seguradora Exemplo › Empresarial › Condições gerais: Empresarial Mais (versão 1.0)");

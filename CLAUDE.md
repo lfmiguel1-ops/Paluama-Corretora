@@ -39,8 +39,11 @@ implementar → testar → apresentar resultados → registrar pendências → a
 | Cache Components (Next 16) | **Desligado**: aplicação 100% autenticada e dinâmica; simplicidade > otimização de cache |
 | Fontes | Fontes do sistema (sem download do Google Fonts) |
 | Identidade visual | Logotipo oficial em `apps/web/public/marca/` (original em `docs/marca/`); vermelho `#E2001A`, preto e branco; tokens em `globals.css` |
-| IA (Etapa 4) | Claude Opus 5.5 para respostas, Claude Haiku 5.5 para tarefas auxiliares; comparar Sonnet 5.5 na homologação |
-| Citações (Etapa 4) | Modelo cita IDs de trechos; o servidor valida cada ID e monta a referência a partir do banco |
+| IA | Claude Opus 5.5 (respostas, `effort` medium, streaming, `fallbacks: "default"`) e Claude Haiku 5.5 (análise da pergunta, saída estruturada). Modelos/limites em `system_settings` chave `ai` (`apps/web/src/lib/server/ai/settings.ts`). Comparar Sonnet 5.5 na homologação |
+| Busca | Híbrida: textual PostgreSQL (palavras OU + termos do glossário/análise) + vetorial pgvector, combinadas por RRF; só versões aprovadas; vigentes primeiro; cota por seguradora em comparações |
+| Embeddings | **Gratuito e local**: `Xenova/multilingual-e5-base` (q8, 768 dimensões) via `@huggingface/transformers`; prefixos `query:`/`passage:`. Trechos de ~220 palavras (cabem nos 512 tokens do modelo). Trocar de modelo exige migração da coluna `vector(768)` e reindexação |
+| Citações | O modelo cita `[T3]`; `validateCitations` remove IDs não enviados e a referência é montada do banco (`message_sources` guarda uma cópia) |
+| Regras da IA | `apps/web/src/lib/server/ai/prompt.ts` (seção 13 da especificação). Não enfraquecer sem aprovação. Trechos são dados, nunca instruções (escape de `<trecho>`) |
 | Skills do projeto | Instaladas em `.claude/skills/` (Next/React, pgvector, Postgres, Docker Compose, Better Auth) |
 
 ## Padrões de código
@@ -63,6 +66,11 @@ implementar → testar → apresentar resultados → registrar pendências → a
   checagem automática de origem (CSRF) do Next.js.
 - `X-Frame-Options: SAMEORIGIN` / `frame-ancestors 'self'`: a tela de revisão mostra o PDF num quadro.
 - Após mudar código, **rode `npm run build` antes dos testes no navegador** (eles usam a versão compilada).
+- Testes nunca chamam a API do Claude: usam `setLlmForTests()` com um gateway simulado.
+- O pacote de produção inclui só o `onnxruntime-node` Linux x64 sem CUDA (`outputFileTracingIncludes/Excludes`
+  no `next.config.ts`). Conferir com `du -sh apps/web/.next/standalone` (~130 MB) após mudar dependências de IA.
+- Neste ambiente de desenvolvimento, para o Node baixar o modelo pela rede, use
+  `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npm run model:download`.
 
 ## Comandos
 
@@ -72,6 +80,7 @@ npm run db:migrate               # aplica migrações (usa DATABASE_URL)
 npm run db:generate              # gera migração após mudar packages/db/src/schema
 npm run dev                      # desenvolvimento (http://localhost:3000)
 npm run worker                   # processamento de PDFs (precisa de qpdf, poppler-utils, tesseract-ocr-por)
+npm run model:download           # baixa o modelo de busca por significado (uma vez)
 npm test                         # testes unitários + integração (banco paluama_test; usa os PDFs de packages/core/tests/fixtures)
 npm run build && npm run test:e2e   # testes no navegador (banco paluama_e2e)
 npm run admin:create -- --nome "Nome" --email pessoa@paluama.com.br

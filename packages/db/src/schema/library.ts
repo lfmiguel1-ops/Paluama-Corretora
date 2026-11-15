@@ -27,6 +27,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 
@@ -292,6 +293,8 @@ export const documentChunks = pgTable(
     contextHeader: text().notNull(),
     content: text().notNull(),
     wordCount: integer().notNull(),
+    /** Vetor de significado (modelo local multilingual-e5-base, 768 dimensões). Null até ser calculado. */
+    embedding: vector({ dimensions: 768 }),
     searchVector: tsvector().generatedAlwaysAs(
       sql`setweight(to_tsvector('portuguese', coalesce(section_title, '')), 'A') || to_tsvector('portuguese', content)`,
     ),
@@ -299,6 +302,7 @@ export const documentChunks = pgTable(
   (t) => [
     uniqueIndex("document_chunks_version_index_unique").on(t.versionId, t.chunkIndex),
     index("document_chunks_search_idx").using("gin", t.searchVector),
+    index("document_chunks_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
   ],
 );
 

@@ -23,3 +23,6 @@ coverage/
 # Sistema
 .DS_Store
 *.log
+
+# Modelos de IA baixados (busca por significado)
+.cache-modelos/

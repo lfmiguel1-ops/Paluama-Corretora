@@ -21,6 +21,7 @@
     "db:migrate": "npm run migrate -w packages/db",
     "admin:create": "npm run admin:create -w apps/web",
     "worker": "npm run start -w apps/worker",
-    "worker:dev": "npm run dev -w apps/worker"
+    "worker:dev": "npm run dev -w apps/worker",
+    "model:download": "npm run model:download -w packages/core"
   }
 }

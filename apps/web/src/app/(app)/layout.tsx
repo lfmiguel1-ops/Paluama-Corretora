@@ -13,6 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (can(user.role, "documents.manage")) {
     items.push({ href: "/biblioteca", label: "Documentos", section: "biblioteca" });
     items.push({ href: "/biblioteca/catalogo", label: "Catálogo", section: "biblioteca" });
+    items.push({ href: "/biblioteca/glossario", label: "Glossário", section: "biblioteca" });
   }
   if (can(user.role, "users.manage")) items.push({ href: "/admin/usuarios", label: "Usuários", section: "administracao" });
   if (can(user.role, "audit.view")) items.push({ href: "/admin/auditoria", label: "Auditoria", section: "administracao" });

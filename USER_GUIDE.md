@@ -27,7 +27,28 @@ Após 5 senhas erradas, o acesso fica bloqueado por 15 minutos. Aguarde ou use *
 
 Use o botão **Sair** no canto superior direito, principalmente em computadores compartilhados.
 
-## Consultas com IA
+## Fazer uma consulta
 
-A pesquisa nos documentos das seguradoras será liberada nas próximas etapas. Este guia será
-atualizado com instruções de uso, exemplos de perguntas e como ler as fontes.
+1. Na tela **Nova consulta**, escolha o **ramo** (só aparecem ramos com documentos aprovados).
+2. Escolha o **tipo de consulta**:
+   - *Todas as seguradoras do ramo*: pesquisa geral;
+   - *Comparar seguradoras*: marque duas ou mais (ou nenhuma, para comparar todas); a resposta traz uma tabela;
+   - *Uma seguradora*: marque a seguradora;
+   - *Esclarecer uma cláusula*: para entender uma condição específica.
+3. Escreva a pergunta em linguagem natural e clique em **Pesquisar** (ou Ctrl+Enter).
+
+### Como ler a resposta
+
+- Cada afirmação traz uma referência como **T1**, **T2**. Clique para ver a fonte.
+- Em **Fontes consultadas** aparecem seguradora, produto, documento, versão, vigência, página do PDF
+  (e a página impressa, quando diferente) e a cláusula. **Abrir PDF na página** mostra o original.
+- "Não identificado na documentação consultada" significa que **não foi encontrado**, não que não exista.
+- Avisos amarelos indicam lacunas (seguradora sem documento, vigência não confirmada etc.).
+- A resposta é gerada por IA com base nos documentos: **valide antes de usar numa decisão contratual**.
+- Avalie a resposta (Útil / Não ajudou / Está incorreta). Isso ajuda a melhorar o sistema.
+
+### Dicas
+
+- Use os termos que estão nas condições gerais (ex.: "alagamento", "danos elétricos", "franquia").
+- Se a resposta vier vaga, reformule com mais detalhes ou restrinja a seguradora.
+- Versões antigas (históricas) só entram se você marcar a opção correspondente.

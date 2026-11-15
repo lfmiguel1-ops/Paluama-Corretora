@@ -7,18 +7,22 @@
     "./storage": "./src/storage.ts",
     "./queue": "./src/queue.ts",
     "./processing": "./src/processing/index.ts",
-    "./labels": "./src/labels.ts"
+    "./labels": "./src/labels.ts",
+    "./embeddings": "./src/embeddings.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "model:download": "tsx scripts/baixar-modelo.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@paluama/db": "^0.1.0",
     "pg-boss": "^12.38.2"
   }

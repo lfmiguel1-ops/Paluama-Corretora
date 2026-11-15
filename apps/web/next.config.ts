@@ -26,10 +26,34 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Raiz do monorepo, para incluir o pacote do banco na pasta autocontida.
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
+  // O motor do modelo de significado é carregado dinamicamente: incluir explicitamente.
+  outputFileTracingIncludes: {
+    "*": [
+      "../../node_modules/onnxruntime-node/package.json",
+      "../../node_modules/onnxruntime-node/dist/**/*",
+      "../../node_modules/onnxruntime-node/lib/**/*",
+      // Só a versão Linux x64 usada pelo servidor, sem as bibliotecas de placa de vídeo (CUDA/TensorRT).
+      "../../node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node",
+      "../../node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so*",
+      "../../node_modules/onnxruntime-common/**/*",
+    ],
+  },
+  // Nunca incluir no pacote de produção: modelo de IA, PDFs armazenados, PDFs de teste.
+  outputFileTracingExcludes: {
+    "*": [
+      ".cache-modelos/**",
+      "storage/**",
+      "**/tests/fixtures/**",
+      "**/tests/e2e/**",
+      "docs/**",
+      "node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32,linux/arm64}/**",
+      "node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_*",
+    ],
+  },
   poweredByHeader: false,
   // O pacote do banco é TypeScript puro dentro do monorepo.
   transpilePackages: ["@paluama/db", "@paluama/core"],
-  serverExternalPackages: ["@node-rs/argon2", "pg-boss"],
+  serverExternalPackages: ["@node-rs/argon2", "pg-boss", "@huggingface/transformers", "onnxruntime-node"],
   experimental: {
     serverActions: {
       // Upload de PDFs pelo formulário: limite + folga para os dados do formulário.

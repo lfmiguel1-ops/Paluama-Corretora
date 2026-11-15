@@ -16,6 +16,12 @@ FROM deps AS build
 COPY . .
 RUN npm run build
 
+# Modelo gratuito de busca por significado (baixado uma vez, na montagem da imagem).
+FROM deps AS modelos
+COPY packages ./packages
+ENV MODEL_CACHE_DIR=/models
+RUN npm run model:download
+
 # Ferramentas de linha de comando: migrações do banco e criação do primeiro administrador.
 FROM deps AS tools
 COPY . .
@@ -28,7 +34,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends qpdf poppler-utils tesseract-ocr tesseract-ocr-por \
  && rm -rf /var/lib/apt/lists/*
 COPY . .
-ENV NODE_ENV=production STORAGE_DIR=/data/storage WORKER_HEALTH_PORT=3001
+COPY --from=modelos /models /models
+ENV NODE_ENV=production STORAGE_DIR=/data/storage WORKER_HEALTH_PORT=3001 \
+    MODEL_CACHE_DIR=/models EMBEDDING_ALLOW_DOWNLOAD=false TZ=America/Sao_Paulo
 RUN groupadd --system --gid 1001 paluama && useradd --system --uid 1001 --gid paluama paluama \
  && mkdir -p /data/storage && chown paluama:paluama /data/storage
 USER paluama
@@ -43,12 +51,16 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    STORAGE_DIR=/data/storage
+    STORAGE_DIR=/data/storage \
+    MODEL_CACHE_DIR=/models \
+    EMBEDDING_ALLOW_DOWNLOAD=false \
+    TZ=America/Sao_Paulo
 RUN groupadd --system --gid 1001 paluama && useradd --system --uid 1001 --gid paluama paluama \
  && mkdir -p /data/storage && chown paluama:paluama /data/storage
 COPY --from=build --chown=paluama:paluama /app/apps/web/.next/standalone ./
 COPY --from=build --chown=paluama:paluama /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build --chown=paluama:paluama /app/apps/web/public ./apps/web/public
+COPY --from=modelos /models /models
 USER paluama
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

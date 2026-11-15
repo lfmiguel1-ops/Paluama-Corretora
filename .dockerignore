@@ -9,3 +9,5 @@ apps/web/tests/e2e/.results
 apps/web/tests/e2e/screenshots
 storage
 backups
+# Planilhas reais e resultados da homologação não entram nas imagens (a pasta é montada pelo compose)
+homologacao

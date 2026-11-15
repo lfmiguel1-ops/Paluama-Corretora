@@ -14,13 +14,31 @@ bash infra/scripts/diagnostico-servidor.sh > diagnostico.txt
 O arquivo mostra sistema, CPU, memória, disco, Docker, portas ocupadas, se há WordPress/Nginx
 no mesmo servidor, firewall e DNS. Ele **não altera nada** e não contém senhas.
 
+## Servidor de teste (Etapa 7 — Homologação)
+
+Antes da produção, o sistema é instalado num **servidor de teste** (pode ser o mesmo servidor da
+produção futura) para conferir tudo com documentos e perguntas reais. O passo a passo é o mesmo
+deste guia, com estas diferenças:
+
+1. **Endereço separado**, ex.: `homologacao.paluama.com.br` (registro A no DNS), com HTTPS. O site
+   institucional (WordPress) não é alterado: se ele estiver no mesmo servidor, use o Caso B do passo 4.
+2. **Só 2 a 4 pessoas** cadastradas (quem vai testar). Nada de dados de clientes.
+3. **Teto de gasto baixo** na IA: em Administração › Configurações (ex.: US$ 30 por mês) e também no
+   Claude Console.
+4. Rode o diagnóstico (passo 0) e envie o `diagnostico.txt` ao responsável pelo projeto antes de instalar.
+5. Depois de carregar e aprovar os PDFs, siga `homologacao/LEIA-ME.md` para rodar as perguntas e
+   gerar o relatório.
+
+Ao fim da homologação, decide-se com a diretoria: aproveitar o servidor de teste como produção
+(Etapa 8, com backup e endereço definitivo) ou apagar os dados de teste. Nada é apagado sem autorização.
+
 ## 1. Requisitos
 
 | Recurso | Mínimo | Recomendado |
 |---|---|---|
 | Sistema | Ubuntu Server 22.04/24.04 ou Debian 12 | Ubuntu Server 24.04 LTS |
 | CPU / Memória | 4 núcleos / 8 GB | 8 núcleos / 16–32 GB |
-| Disco | 150 GB SSD | 500 GB SSD NVMe |
+| Disco | 80 GB SSD livres para o sistema | 150–500 GB SSD NVMe |
 | Software | Docker Engine + Docker Compose v2 | — |
 | Rede | Portas 80 e 443 liberadas, SSH restrito | Firewall (UFW) + fail2ban |
 
@@ -44,8 +62,8 @@ Edite o `.env` (por exemplo com `nano .env`) e preencha:
 - `BETTER_AUTH_SECRET`: gere com `openssl rand -base64 32`
 - `APP_URL` / `APP_DOMAIN`: endereço definitivo
 - `SMTP_*` e `MAIL_FROM`: dados do e-mail corporativo (conta remetente dedicada, ex.: `nao-responder@`)
-- `ANTHROPIC_API_KEY`: chave da API do Claude (criada em console.anthropic.com, com limite de gasto
-  configurado lá). Sem ela, a consulta funciona só mostrando os trechos encontrados.
+- `ANTHROPIC_API_KEY`: chave da API do Claude (criada no Claude Console, platform.claude.com, com limite
+  de gasto configurado lá; nunca envie a chave por chat ou e-mail). Sem ela, a consulta funciona só mostrando os trechos encontrados.
 
 A montagem das imagens baixa uma vez o modelo gratuito de busca por significado (~280 MB) do Hugging Face;
 depois disso o servidor não depende dele.

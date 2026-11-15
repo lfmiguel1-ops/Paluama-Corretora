@@ -26,3 +26,8 @@ coverage/
 
 # Modelos de IA baixados (busca por significado)
 .cache-modelos/
+
+# Homologação: perguntas reais e resultados (contêm trechos de documentos) ficam só no servidor
+homologacao/*
+!homologacao/perguntas-modelo.csv
+!homologacao/LEIA-ME.md

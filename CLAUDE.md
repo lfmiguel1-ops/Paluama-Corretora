@@ -47,6 +47,7 @@ implementar → testar → apresentar resultados → registrar pendências → a
 | Compartilhamento | Copiar (texto com fontes e aviso de IA), e-mail pelo SMTP com confirmação (até 5 destinatários, 30 envios/dia, registro em `email_delivery_logs`), link interno revogável (`shared_answers`, só funcionários logados), imprimir/salvar em PDF pelo navegador (sem custo). Histórico é pessoal. Formatação em `apps/web/src/lib/shared/answer-format.ts` |
 | Administração | Relatórios em `apps/web/src/lib/server/reports.ts` (perguntas sem nome de quem perguntou). Configurações em `admin-settings.ts` (`system_settings` chaves `ai` e `retencao`). Retenção diária no worker (`packages/core/src/retention.ts`, 0 = para sempre, auditoria ≥ 365 dias) |
 | Importação por URL | `packages/core/src/safe-fetch.ts`: só http/https 80/443, todos os IPs resolvidos públicos, conexão fixada no IP conferido, redirecionamentos reconferidos (máx. 3). Monitoramento semanal só compara hash (`document_sources`); nunca troca versões. `SAFE_FETCH_TEST_HOSTS` só vale com `NODE_ENV=test` |
+| Homologação | `apps/web/src/lib/server/homologation/` + `scripts/homologacao.mts`; serviço `homologacao` (perfil `ferramentas`) no `compose.yaml`. Usa o mesmo `runConsult` da tela (opção `evaluation` só troca o modelo e ignora o limite diário; o teto mensal vale). Planilhas e resultados reais ficam fora do Git (`homologacao/*`) |
 | Skills do projeto | Instaladas em `.claude/skills/` (Next/React, pgvector, Postgres, Docker Compose, Better Auth) |
 
 ## Padrões de código
@@ -87,6 +88,7 @@ npm run model:download           # baixa o modelo de busca por significado (uma 
 npm test                         # testes unitários + integração (banco paluama_test; usa os PDFs de packages/core/tests/fixtures)
 npm run build && npm run test:e2e   # testes no navegador (banco paluama_e2e)
 npm run admin:create -- --nome "Nome" --email pessoa@paluama.com.br
+npm run homologacao -- --planilha homologacao/perguntas.csv --email gestor@paluama.com.br [--sem-ia] [--modelo claude-sonnet-5-5]
 ```
 
 ## Pendências conhecidas

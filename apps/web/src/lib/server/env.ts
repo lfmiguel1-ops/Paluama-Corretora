@@ -40,3 +40,9 @@ export function env(): Env {
 }
 
 export const isProduction = () => env().NODE_ENV === "production";
+
+/** Só para testes: relê as variáveis de ambiente na próxima chamada de env(). */
+export function resetEnvForTests() {
+  if (process.env.NODE_ENV !== "test") throw new Error("resetEnvForTests só pode ser usado em testes");
+  cached = undefined;
+}

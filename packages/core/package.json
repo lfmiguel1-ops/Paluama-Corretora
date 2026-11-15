@@ -8,7 +8,10 @@
     "./queue": "./src/queue.ts",
     "./processing": "./src/processing/index.ts",
     "./labels": "./src/labels.ts",
-    "./embeddings": "./src/embeddings.ts"
+    "./embeddings": "./src/embeddings.ts",
+    "./safe-fetch": "./src/safe-fetch.ts",
+    "./source-check": "./src/source-check.ts",
+    "./retention": "./src/retention.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

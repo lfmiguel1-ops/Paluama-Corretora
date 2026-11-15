@@ -10,8 +10,12 @@ Navegador ──HTTPS──▶ Proxy (Caddy ou Nginx) ──▶ app (Next.js, po
 
 app ──enfileira──▶ fila pg-boss (no PostgreSQL) ──▶ worker (qpdf, poppler, Tesseract)
 app e worker ──▶ pasta privada de PDFs (STORAGE_DIR, fora da área pública)
-Etapa 4+: app/worker ──▶ API do Claude (Anthropic) e provedor de embeddings
+app ──▶ API do Claude (Anthropic); busca por significado com modelo local (sem serviço externo)
+app/worker ──▶ sites públicos das seguradoras (importação por URL, com proteção contra SSRF)
 ```
+
+Tarefas agendadas do worker (fuso de São Paulo): verificação das origens monitoradas (segunda, 6h) e
+limpeza conforme os prazos de guarda (todo dia, 3h30).
 
 - **Uma aplicação web** (`apps/web`) entrega as telas e a API. Roda como servidor Node.js
   autocontido (`output: "standalone"`) dentro de um contêiner Docker sem privilégios.

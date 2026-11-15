@@ -13,6 +13,7 @@ import {
   requestReprocess,
   updateValidity,
 } from "@/lib/server/library/documents";
+import { checkSourceNow, importDocumentFromUrl, importVersionFromUrl, inspectUrl, setSourceActive, type InspectResult } from "@/lib/server/library/url-import";
 import { clientIpFromHeaders, userAgentFromHeaders } from "@/lib/server/request-info";
 import { requirePermission } from "@/lib/server/session";
 import type { Permission } from "@/lib/shared/permissions";
@@ -126,28 +127,29 @@ export async function uploadAction(documentId: string | null, _prev: FormState, 
   const a = await actor("documents.manage");
   let versionId: string | null = null;
   const result = await guard(async () => {
-    const file = await readFile(f);
+    const fromUrl = text(f, "sourceMode") === "url";
+    const url = text(f, "url").trim();
+    const monitor = checked(f, "monitor");
+    if (fromUrl && !url) throw new LibraryError("Informe o endereço do PDF.");
     if (documentId) {
-      versionId = (await addVersion(documentId, versionFields(f), file, a)).versionId;
-    } else {
-      versionId = (
-        await createDocumentWithFile(
-          {
-            insurerId: text(f, "insurerId"),
-            lineId: text(f, "lineId"),
-            modalityId: optional(f, "modalityId"),
-            documentType: text(f, "documentType") as never,
-            title: text(f, "title"),
-            code: optional(f, "code"),
-            notes: optional(f, "notes"),
-            productIds: f.getAll("productIds").map(String).filter(Boolean),
-          },
-          versionFields(f),
-          file,
-          a,
-        )
-      ).versionId;
+      versionId = fromUrl
+        ? (await importVersionFromUrl(documentId, versionFields(f), url, monitor, a)).versionId
+        : (await addVersion(documentId, versionFields(f), await readFile(f), a)).versionId;
+      return;
     }
+    const doc = {
+      insurerId: text(f, "insurerId"),
+      lineId: text(f, "lineId"),
+      modalityId: optional(f, "modalityId"),
+      documentType: text(f, "documentType") as never,
+      title: text(f, "title"),
+      code: optional(f, "code"),
+      notes: optional(f, "notes"),
+      productIds: f.getAll("productIds").map(String).filter(Boolean),
+    };
+    versionId = fromUrl
+      ? (await importDocumentFromUrl(doc, versionFields(f), url, monitor, a)).versionId
+      : (await createDocumentWithFile(doc, versionFields(f), await readFile(f), a)).versionId;
   });
   if (result.error || !versionId) return result;
   revalidatePath("/biblioteca");
@@ -227,5 +229,40 @@ export async function saveGlossaryAction(id: string | null, _prev: FormState, f:
     );
     revalidatePath("/biblioteca/glossario");
     return { success: id ? "Termo atualizado." : "Termo incluído." };
+  });
+}
+
+// --- Importação por URL --------------------------------------------------------
+
+export async function inspectUrlAction(url: string): Promise<{ ok: true; result: InspectResult } | { ok: false; error: string }> {
+  const a = await actor("documents.manage");
+  try {
+    return { ok: true, result: await inspectUrl(url, a) };
+  } catch (error) {
+    if (error instanceof LibraryError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+export async function checkSourceAction(sourceId: string, documentId: string): Promise<FormState> {
+  const a = await actor("documents.manage");
+  return guard(async () => {
+    const status = await checkSourceNow(sourceId, a);
+    revalidatePath(`/biblioteca/documentos/${documentId}`);
+    const messages = {
+      igual: "O arquivo na origem é o mesmo que já está na biblioteca.",
+      alterado: "O arquivo na origem MUDOU. Avalie enviar uma nova versão (importe pelo mesmo endereço).",
+      erro: "Não foi possível verificar a origem agora. Veja o motivo abaixo.",
+    };
+    return status === "erro" ? { error: messages.erro } : { success: messages[status] };
+  });
+}
+
+export async function toggleSourceAction(sourceId: string, documentId: string, active: boolean): Promise<FormState> {
+  const a = await actor("documents.manage");
+  return guard(async () => {
+    await setSourceActive(sourceId, active, a);
+    revalidatePath(`/biblioteca/documentos/${documentId}`);
+    return { success: active ? "Monitoramento reativado." : "Monitoramento pausado." };
   });
 }

@@ -11,6 +11,15 @@ desmarque **Ativo** (nada é apagado).
 documento) e anexe o PDF. Siga as orientações da própria tela (PDF com texto selecionável é o ideal).
 Para atualizar um documento existente, abra-o e use **Enviar nova versão**: as versões anteriores ficam guardadas.
 
+**Importar de um endereço (URL)** — em vez de anexar o arquivo, escolha **Endereço público (URL)** e cole o
+link do PDF no site da seguradora. Se o link for de uma página, use **Verificar / procurar PDFs na página** e
+escolha o arquivo certo. O PDF baixado passa pelo mesmo processamento e pela mesma revisão de um upload.
+Só endereços públicos são aceitos (nada de rede interna, login ou senha).
+Com **Avisar se o arquivo mudar no site** marcado, o sistema confere a origem toda segunda-feira às 6h.
+Se o arquivo mudou, o documento ganha o aviso **Mudou na origem** (há um filtro na lista). Nada é trocado
+sozinho: abra o documento, baixe a nova versão pela URL, revise e aprove. Em **Origens monitoradas** é
+possível **Verificar agora** ou parar de monitorar.
+
 **3. Processamento** — automático, em segundo plano. A tela se atualiza sozinha. O sistema recusa
 arquivos corrompidos, com senha, com scripts ou repetidos, sempre explicando o motivo.
 
@@ -32,11 +41,37 @@ Só versões **aprovadas** são usadas nas consultas.
 (ex.: *enchente* → alagamento, inundação, danos por água). Isso ajuda a busca a encontrar os trechos certos.
 Os termos relacionados **não** são tratados como equivalentes nas respostas.
 
-## Custos e limites da IA
+## Configurações (só administradores)
 
-Padrões: 60 consultas por funcionário por dia e teto de US$ 300 por mês (ao atingir, novas consultas são
-bloqueadas e o administrador deve ser avisado). Cada chamada fica registrada com tokens e custo estimado.
-A tela para ajustar esses valores e os relatórios de consumo chegam na Etapa 6.
+Menu **Administração › Configurações**.
+
+- **Inteligência artificial**: modelo das respostas (Opus 5.5, mais preciso, ou Sonnet 5.5, metade do custo),
+  modelo auxiliar, profundidade do raciocínio, trechos por pergunta, consultas por funcionário por dia
+  (padrão 60) e teto de gasto mensal (padrão US$ 300; ao atingir, novas consultas com IA ficam bloqueadas
+  até o mês seguinte). Vale a partir da próxima consulta.
+- **Prazos de guarda (retenção)**: por quanto tempo guardar tentativas de login, auditoria (mínimo 1 ano),
+  consultas, registros de e-mail, consumo da IA e histórico de processamento. **0 = guardar para sempre**
+  (padrão para consultas e consumo da IA). A limpeza roda todo dia às 3h30. Documentos e PDFs nunca são
+  apagados por esta rotina.
+- **E-mail (SMTP)**: mostra se está configurado e permite **enviar um e-mail de teste para você mesmo**.
+  Os dados do SMTP (inclusive a senha) ficam só no arquivo `.env` do servidor.
+- **Segurança e envio de arquivos**: valores definidos no servidor (tamanho máximo de PDF, sessão, bloqueio de login).
+
+Toda alteração fica na auditoria (sem senhas ou chaves).
+
+## Relatórios
+
+Menu **Administração › Relatórios** (administradores e gestores documentais). Escolha o período
+(7, 30, 90 dias ou 12 meses).
+
+- **Biblioteca**: documentos, aprovados, aguardando aprovação, erros, falhas críticas, mudanças na origem;
+  por seguradora e por ramo.
+- **Consultas**: total, respondidas, sem resposta nos documentos, com erro, funcionários que consultaram, por dia.
+- **Perguntas sem resposta**: indicam documentos que faltam na biblioteca ou termos para o glossário.
+  Aparecem **sem o nome** de quem perguntou.
+- **Avaliações**: útil, não útil, incorreta (com os comentários das incorretas).
+- **Custo da IA**: no período, no mês (com o teto), custo médio por resposta e por modelo. É uma estimativa
+  pelos tokens; a fatura oficial está no painel da Anthropic.
 
 ## Perfis de acesso
 

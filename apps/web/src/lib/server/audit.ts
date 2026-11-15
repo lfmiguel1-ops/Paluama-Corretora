@@ -31,7 +31,10 @@ export type AuditAction =
   | "glossary.save"
   | "answer.share"
   | "answer.share_revoke"
-  | "answer.email";
+  | "answer.email"
+  | "document.source_check"
+  | "settings.update"
+  | "settings.test_email";
 
 export interface AuditEntry {
   action: AuditAction;

@@ -18,7 +18,8 @@ beforeEach(async () => {
              insurers, insurance_lines, insurance_modalities, insurance_products, documents,
              document_products, document_versions, document_pages, document_chunks,
              document_processing_jobs, document_approvals, glossary_terms, conversations, messages,
-             message_sources, answer_feedback, ai_usage_logs
+             message_sources, answer_feedback, ai_usage_logs, shared_answers,
+             email_delivery_logs, document_sources
     RESTART IDENTITY CASCADE
   `);
 });

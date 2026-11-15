@@ -8,6 +8,7 @@ import {
   documentPages,
   documentProducts,
   documents,
+  documentSources,
   documentVersions,
   getDb,
   insuranceLines,
@@ -120,12 +121,26 @@ async function validateCatalogLinks(data: z.output<typeof documentSchema>) {
   }
 }
 
+/** Origem de um arquivo capturado de endereço público (importação por URL). */
+export interface UrlOrigin {
+  url: string;
+  finalUrl: string;
+  capturedAt: Date;
+}
+
+function originFields(origin: UrlOrigin | undefined, sourceUrl: string | null) {
+  return origin
+    ? { sourceType: "url" as const, sourceUrl: origin.url, sourceFinalUrl: origin.finalUrl, sourceCapturedAt: origin.capturedAt }
+    : { sourceType: "upload" as const, sourceUrl };
+}
+
 /** Cadastra um documento novo com o primeiro arquivo (versão) e envia para processamento. */
 export async function createDocumentWithFile(
   docInput: DocumentInput,
   versionInput: VersionInput,
   file: UploadedFile,
   actor: LibraryActor,
+  origin?: UrlOrigin,
 ) {
   assertCan(actor, "documents.manage");
   const doc = parseOrThrow(documentSchema, docInput);
@@ -148,8 +163,8 @@ export async function createDocumentWithFile(
       .insert(documentVersions)
       .values({
         ...version,
+        ...originFields(origin, version.sourceUrl),
         documentId: created.id,
-        sourceType: "upload",
         originalFilename: file.name.slice(0, 300),
         sha256: hash,
         fileSize: file.bytes.length,
@@ -166,13 +181,19 @@ export async function createDocumentWithFile(
     targetType: "document_version",
     targetId: versionId,
     ipAddress: actor.ipAddress,
-    details: { documentId, title: doc.title, file: file.name, size: file.bytes.length },
+    details: { documentId, title: doc.title, file: file.name, size: file.bytes.length, url: origin?.url },
   });
   return { documentId, versionId };
 }
 
 /** Envia uma nova versão de um documento existente. As anteriores continuam intactas. */
-export async function addVersion(documentId: string, versionInput: VersionInput, file: UploadedFile, actor: LibraryActor) {
+export async function addVersion(
+  documentId: string,
+  versionInput: VersionInput,
+  file: UploadedFile,
+  actor: LibraryActor,
+  origin?: UrlOrigin,
+) {
   assertCan(actor, "documents.manage");
   const version = parseOrThrow(versionSchema, versionInput);
   checkDates(version);
@@ -186,8 +207,8 @@ export async function addVersion(documentId: string, versionInput: VersionInput,
     .insert(documentVersions)
     .values({
       ...version,
+      ...originFields(origin, version.sourceUrl),
       documentId,
-      sourceType: "upload",
       originalFilename: file.name.slice(0, 300),
       sha256: hash,
       fileSize: file.bytes.length,
@@ -202,7 +223,7 @@ export async function addVersion(documentId: string, versionInput: VersionInput,
     targetType: "document_version",
     targetId: v.id,
     ipAddress: actor.ipAddress,
-    details: { documentId, versionLabel: version.versionLabel, file: file.name },
+    details: { documentId, versionLabel: version.versionLabel, file: file.name, url: origin?.url },
   });
   return { documentId, versionId: v.id };
 }
@@ -214,7 +235,7 @@ export async function addVersion(documentId: string, versionInput: VersionInput,
 export interface DocumentFilters {
   insurerId?: string;
   lineId?: string;
-  situation?: "pendentes" | "aprovados" | "erros" | "";
+  situation?: "pendentes" | "aprovados" | "erros" | "origem_alterada" | "";
   search?: string;
 }
 
@@ -260,9 +281,17 @@ export async function listDocuments(filters: DocumentFilters = {}) {
     .where(inArray(documentVersions.documentId, rows.map((r) => r.id)))
     .orderBy(desc(documentVersions.createdAt));
 
+  const changed = new Set(
+    (
+      await db
+        .select({ documentId: documentSources.documentId })
+        .from(documentSources)
+        .where(and(inArray(documentSources.documentId, rows.map((r) => r.id)), eq(documentSources.active, true), eq(documentSources.lastStatus, "alterado")))
+    ).map((r) => r.documentId),
+  );
   const result = rows.map((r) => {
     const own = versions.filter((v) => v.documentId === r.id);
-    return { ...r, latest: own[0] ?? null, versionCount: own.length };
+    return { ...r, latest: own[0] ?? null, versionCount: own.length, sourceChanged: changed.has(r.id) };
   });
   return result.filter((r) => {
     const v = r.latest;
@@ -270,6 +299,7 @@ export async function listDocuments(filters: DocumentFilters = {}) {
     if (filters.situation === "pendentes") return v.approvalStatus === "aguardando_revisao" && v.processingStatus !== "erro";
     if (filters.situation === "aprovados") return v.approvalStatus === "aprovado";
     if (filters.situation === "erros") return v.processingStatus === "erro" || v.qualityStatus === "falha_critica";
+    if (filters.situation === "origem_alterada") return r.sourceChanged;
     return true;
   });
 }

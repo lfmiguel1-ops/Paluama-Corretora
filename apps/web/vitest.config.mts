@@ -18,6 +18,8 @@ export default defineConfig({
       APP_URL: "http://localhost:3000",
       STORAGE_DIR: path.join(os.tmpdir(), "paluama-testes-web-armazenamento"),
       MODEL_CACHE_DIR: process.env.MODEL_CACHE_DIR ?? path.resolve(import.meta.dirname, "../../.cache-modelos"),
+      // Servidor "de seguradora" simulado nos testes de importação por URL (só vale com NODE_ENV=test).
+      SAFE_FETCH_TEST_HOSTS: "127.0.0.1",
       // Nos testes nunca há chamada real à API de IA.
       ANTHROPIC_API_KEY: "",
     },

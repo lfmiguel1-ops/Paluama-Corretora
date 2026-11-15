@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DOCUMENT_TYPE_LABELS } from "@paluama/core/labels";
-import { Card, Input, PageHeader, Select } from "@/components/ui";
+import { Badge, Card, Input, PageHeader, Select } from "@/components/ui";
 import { catalogOptions } from "@/lib/server/library/catalog";
 import { listDocuments } from "@/lib/server/library/documents";
 import { requirePermission } from "@/lib/server/session";
@@ -17,7 +17,7 @@ export default async function LibraryPage({
   await requirePermission("documents.manage");
   const sp = await searchParams;
   const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
-  const situation = (["pendentes", "aprovados", "erros"] as const).find((s) => s === sp.situacao) ?? "";
+  const situation = (["pendentes", "aprovados", "erros", "origem_alterada"] as const).find((s) => s === sp.situacao) ?? "";
   const [options, docs] = await Promise.all([
     catalogOptions(),
     listDocuments({ insurerId: uuid(sp.seguradora), lineId: uuid(sp.ramo), situation, search: sp.busca }),
@@ -56,6 +56,7 @@ export default async function LibraryPage({
             <option value="pendentes">Aguardando revisão</option>
             <option value="aprovados">Aprovados</option>
             <option value="erros">Com erro ou falha crítica</option>
+            <option value="origem_alterada">Mudou na origem (URL)</option>
           </Select>
           <button type="submit" className="rounded-md border border-border px-4 text-sm hover:bg-background">Filtrar</button>
         </form>
@@ -90,6 +91,7 @@ export default async function LibraryPage({
                         <ProcessingBadge status={d.latest.processingStatus} />
                         <ApprovalBadge status={d.latest.approvalStatus} />
                         <ValidityBadge status={d.latest.validityStatus} />
+                        {d.sourceChanged ? <Badge color="red">Mudou na origem</Badge> : null}
                       </div>
                     ) : null}
                   </td>

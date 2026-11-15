@@ -93,9 +93,15 @@ A fila de processamento fica no esquema `pgboss`, criado e mantido pela bibliote
 | `shared_answers` | Link interno de uma resposta | resposta, quem criou, quando, desativado em |
 | `email_delivery_logs` | Cada envio por e-mail | resposta, quem enviou, destinatários, assunto, enviado/falhou, erro (o conteúdo não é guardado aqui) |
 
-## Próximas etapas
+## Tabelas da Etapa 6 (administração)
 
-Etapa 6: `conversations`, `messages`, `message_sources`, `answer_feedback`, `shared_answers`,
-`email_delivery_logs`, `ai_usage_logs`.
+| Tabela / campo | Finalidade |
+|---|---|
+| `document_sources` | Endereço público monitorado de um documento: ativo, última verificação, resultado (igual, alterado, erro), hash remoto, quando a mudança foi detectada |
+| `document_versions.source_final_url` / `source_captured_at` | Endereço final (após redirecionamentos) e data da captura de versões importadas por URL |
+| `system_settings` chave `ai` | Modelos, profundidade, trechos, limite diário e teto mensal da IA |
+| `system_settings` chave `retencao` | Prazos de guarda em dias (0 = para sempre) |
+
+Migração: `0006_importacao_url.sql`.
 
 Os PDFs **não** ficam no banco: ficam numa pasta privada do servidor, nomeados pelo hash SHA-256.

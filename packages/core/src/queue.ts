@@ -5,6 +5,10 @@
 import { PgBoss } from "pg-boss";
 
 export const PROCESS_DOCUMENT_QUEUE = "processar-documento";
+/** Verificação semanal das origens (URLs) monitoradas. */
+export const CHECK_SOURCES_QUEUE = "verificar-fontes";
+/** Limpeza diária conforme o prazo de guarda configurado. */
+export const RETENTION_QUEUE = "limpeza-retencao";
 
 export interface ProcessDocumentJob {
   versionId: string;

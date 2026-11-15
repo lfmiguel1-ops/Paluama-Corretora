@@ -8,7 +8,6 @@ import { Navigation, type NavItem } from "./navigation";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
 
-  // Relatórios entram na Etapa 6.
   const items: NavItem[] = [
     { href: "/", label: "Nova consulta", section: "principal" },
     { href: "/historico", label: "Minhas consultas", section: "principal" },
@@ -19,7 +18,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     items.push({ href: "/biblioteca/glossario", label: "Glossário", section: "biblioteca" });
   }
   if (can(user.role, "users.manage")) items.push({ href: "/admin/usuarios", label: "Usuários", section: "administracao" });
+  if (can(user.role, "reports.view")) items.push({ href: "/admin/relatorios", label: "Relatórios", section: "administracao" });
   if (can(user.role, "audit.view")) items.push({ href: "/admin/auditoria", label: "Auditoria", section: "administracao" });
+  if (can(user.role, "settings.manage")) items.push({ href: "/admin/configuracoes", label: "Configurações", section: "administracao" });
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">

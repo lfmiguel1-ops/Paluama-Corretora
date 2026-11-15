@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { DOCUMENT_TYPE_LABELS } from "@paluama/core/labels";
 import { Card, PageHeader } from "@/components/ui";
 import { getDocumentDetail } from "@/lib/server/library/documents";
+import { listSources } from "@/lib/server/library/url-import";
+import { SourcesPanel } from "./sources-panel";
 import { requirePermission } from "@/lib/server/session";
 import { formatDateTime } from "../../../admin/usuarios/user-badges";
 import { ApprovalBadge, formatDate, formatSize, ProcessingBadge, QualityBadge, ValidityBadge } from "../../badges";
@@ -16,6 +18,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const doc = await getDocumentDetail(id);
   if (!doc) notFound();
+  const sources = await listSources(doc.id);
 
   return (
     <>
@@ -67,6 +70,24 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           </ul>
         </Card>
       </div>
+      {sources.length ? (
+        <div className="mt-6">
+          <Card title="Origens monitoradas" description="Endereços públicos verificados toda semana. Mudanças só geram aviso; nenhuma versão é substituída automaticamente.">
+            <SourcesPanel
+              documentId={doc.id}
+              sources={sources.map((x) => ({
+                id: x.id,
+                url: x.url,
+                active: x.active,
+                lastCheckedAt: x.lastCheckedAt?.toISOString() ?? null,
+                lastStatus: x.lastStatus,
+                lastError: x.lastError,
+                changeDetectedAt: x.changeDetectedAt?.toISOString() ?? null,
+              }))}
+            />
+          </Card>
+        </div>
+      ) : null}
     </>
   );
 }

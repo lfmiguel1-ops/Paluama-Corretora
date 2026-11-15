@@ -1,5 +1,20 @@
 # Histórico de mudanças
 
+## [0.6.0] — Etapa 6: Administração — 2026-11-15
+
+### Adicionado
+- **Relatórios** (administradores e gestores): biblioteca por seguradora e por ramo, pendências de aprovação,
+  erros e falhas críticas, consultas por dia, perguntas sem resposta (sem o nome de quem perguntou),
+  avaliações e respostas marcadas como incorretas, consumo e custo estimado da IA por modelo e etapa,
+  comparação com o teto mensal. Filtro de 7, 30, 90 dias ou 12 meses.
+- **Configurações** (só administradores): modelos e limites da IA, prazos de guarda dos registros,
+  situação do SMTP com e-mail de teste e informações de segurança. Alterações auditadas.
+- **Retenção configurável**: limpeza diária (3h30) de tentativas de login, auditoria (mínimo 1 ano),
+  consultas, e-mails, consumo da IA e histórico de processamento. 0 = guardar para sempre.
+- **Importação por URL pública** com proteção contra SSRF, escolha do PDF numa página da seguradora e
+  **monitoramento semanal** da origem (aviso "Mudou na origem"; nada é substituído sozinho).
+- Testes: 83 automáticos no site + 77 no núcleo (inclui 43 de proteção SSRF) e 17 no navegador.
+
 ## [0.5.0] — Etapa 5: Compartilhamento — 2026-11-15
 
 ### Adicionado
@@ -109,9 +124,7 @@
 | Teste de envio real de e-mail (convites e respostas; hoje testado com servidor SMTP de teste). Enquanto isso, o painel mostra o link do convite para entrega manual | Dados do SMTP corporativo (ainda não disponíveis) |
 | Construção e teste da imagem Docker num ambiente com Docker ativo | Servidor ou máquina com Docker (o ambiente de desenvolvimento atual não tem o serviço Docker) |
 | CSP com *nonce* (remover `'unsafe-inline'`) | Etapa 7 |
-| Construir e testar as imagens Docker (site e worker) | Máquina com Docker ativo (indisponível neste ambiente de desenvolvimento) |
+| Ver a importação por URL funcionando com os sites reais das seguradoras | Etapa 7, com endereços reais |
 | Testar o OCR com PDFs reais das seguradoras (hoje com amostras fictícias) | Amostra de 10 a 20 PDFs reais |
-| Importação por URL pública com proteção contra SSRF | Etapa 6, conforme o cronograma |
 | Testar respostas reais do Claude (os testes automáticos usam IA simulada) | Chave da API configurada no servidor |
 | Comparar o modelo gratuito com o Voyage AI | Homologação, com documentos e perguntas reais |
-| Tela de parâmetros da IA (modelos, limites) e relatórios de consumo | Etapa 6 |

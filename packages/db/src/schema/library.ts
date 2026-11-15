@@ -208,6 +208,10 @@ export const documentVersions = pgTable(
     validUntil: date(),
     sourceType: text().$type<"upload" | "url">().notNull().default("upload"),
     sourceUrl: text(),
+    /** Endereço final após redirecionamentos (importação por URL). */
+    sourceFinalUrl: text(),
+    /** Data em que o arquivo foi capturado da URL. */
+    sourceCapturedAt: timestamp({ withTimezone: true }),
     originalFilename: text().notNull(),
     sha256: text().notNull(),
     fileSize: bigint({ mode: "number" }).notNull(),
@@ -338,4 +342,31 @@ export const documentApprovals = pgTable(
     decidedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("document_approvals_version_idx").on(t.versionId, t.decidedAt)],
+);
+
+/**
+ * Endereços públicos monitorados: o sistema verifica periodicamente se o arquivo na origem mudou.
+ * Nunca substitui a versão aprovada: só avisa a equipe para revisar.
+ */
+export const documentSources = pgTable(
+  "document_sources",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    documentId: uuid()
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    url: text().notNull(),
+    active: boolean().notNull().default(true),
+    lastCheckedAt: timestamp({ withTimezone: true }),
+    lastStatus: text().$type<"igual" | "alterado" | "erro">(),
+    lastError: text(),
+    lastRemoteSha256: text(),
+    changeDetectedAt: timestamp({ withTimezone: true }),
+    createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("document_sources_document_url_unique").on(t.documentId, t.url),
+    check("document_sources_status_check", sql`${t.lastStatus} is null or ${t.lastStatus} in ('igual','alterado','erro')`),
+  ],
 );

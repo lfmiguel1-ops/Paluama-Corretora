@@ -30,4 +30,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "answer.share": "Criou link interno de resposta",
   "answer.share_revoke": "Desativou link interno de resposta",
   "answer.email": "Enviou resposta por e-mail",
+  "document.source_check": "Verificou alteração na origem de documento",
+  "settings.update": "Alterou configurações",
+  "settings.test_email": "Enviou e-mail de teste",
 };

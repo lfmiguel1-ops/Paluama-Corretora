@@ -15,7 +15,11 @@ if (!process.env.DATABASE_URL) {
 }
 
 const { documentVersions, getDb, getPool } = await import("@paluama/db");
-const { enqueueProcessing, getBoss, PROCESS_DOCUMENT_QUEUE, stopBoss } = await import("@paluama/core/queue");
+const { CHECK_SOURCES_QUEUE, enqueueProcessing, getBoss, PROCESS_DOCUMENT_QUEUE, RETENTION_QUEUE, stopBoss } = await import(
+  "@paluama/core/queue"
+);
+const { checkAllSources } = await import("@paluama/core/source-check");
+const { runRetention } = await import("@paluama/core/retention");
 const { processVersion } = await import("@paluama/core/processing");
 const { embedMissingChunks } = await import("@paluama/core/embeddings");
 type ProcessDocumentJob = import("@paluama/core/queue").ProcessDocumentJob;
@@ -48,6 +52,24 @@ await boss.work<ProcessDocumentJob>(
     return { outcome };
   },
 );
+
+// Rotinas agendadas (horário de Brasília). Executam uma de cada vez, sem sobrepor.
+await boss.createQueue(CHECK_SOURCES_QUEUE, { policy: "singleton", retryLimit: 1, expireInSeconds: 3 * 60 * 60 });
+await boss.createQueue(RETENTION_QUEUE, { policy: "singleton", retryLimit: 1, expireInSeconds: 60 * 60 });
+// Segunda-feira, 6h: verifica se os PDFs mudaram nos sites das seguradoras (só avisa).
+await boss.schedule(CHECK_SOURCES_QUEUE, "0 6 * * 1", null, { tz: "America/Sao_Paulo" });
+// Todo dia, 3h30: apaga registros mais antigos que o prazo de guarda configurado.
+await boss.schedule(RETENTION_QUEUE, "30 3 * * *", null, { tz: "America/Sao_Paulo" });
+await boss.work(CHECK_SOURCES_QUEUE, async () => {
+  const totals = await checkAllSources();
+  console.log(`[worker] origens verificadas: ${totals.igual} sem alteração, ${totals.alterado} alterada(s), ${totals.erro} com erro`);
+  return totals;
+});
+await boss.work(RETENTION_QUEUE, async () => {
+  const removed = await runRetention();
+  console.log("[worker] limpeza por prazo de guarda:", JSON.stringify(removed));
+  return removed;
+});
 
 /**
  * Recupera versões que ficaram para trás (ex.: o site caiu logo após o upload, ou o worker

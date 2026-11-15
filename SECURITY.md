@@ -61,14 +61,23 @@
 | E-mail | Só o autor da consulta envia; confirmação antes do envio; até 5 destinatários; 30 envios/dia; envio registrado | ✔ |
 | Conteúdo do e-mail | HTML vindo da resposta é neutralizado; leva fontes e o aviso de que foi gerado por IA | ✔ |
 
+## Administração (Etapa 6)
+
+| Proteção | Como funciona | Testado |
+|---|---|---|
+| Importação por URL (SSRF) | Só http/https nas portas 80/443, sem usuário/senha no endereço; o nome é resolvido e **todos** os IPs precisam ser públicos (bloqueia rede interna, localhost, 169.254.169.254 e faixas reservadas, inclusive IPv6 e IPs disfarçados); a conexão é feita no IP conferido (evita troca de DNS); cada redirecionamento é reconferido (máx. 3); limite de tamanho e de tempo | ✔ (43 testes) |
+| Conteúdo baixado | Tratado como arquivo não confiável: mesmo processamento, verificação de PDF e revisão humana de um upload | ✔ |
+| Monitoramento da origem | Só compara o hash; nunca substitui versões nem aprova nada sozinho | ✔ |
+| Configurações | Só administradores; validação de limites; senhas e chaves nunca aparecem na tela; alterações auditadas | ✔ |
+| Relatórios | Administradores e gestores; perguntas listadas sem o nome de quem perguntou | ✔ |
+| Retenção | Prazos configuráveis; auditoria guardada por pelo menos 1 ano | ✔ |
+
 ## O que nunca é registrado
 
 Senhas, tokens de convite ou de recuperação e (a partir da Etapa 3) conteúdo de documentos.
 
 ## Melhorias planejadas
 
-- Etapa 3/6: importação por URL com proteção contra SSRF (bloqueio de IPs internos, inclusive após redirecionamentos).
-- Etapa 6: política de retenção de auditoria e logs configurável.
 - Etapa 7: revisão de segurança completa e CSP com *nonce* (remover `'unsafe-inline'` de scripts).
 
 > A verificação em duas etapas foi **retirada a pedido do responsável pelo projeto** (15/11/2026).

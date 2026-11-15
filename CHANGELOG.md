@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## [0.5.0] — Etapa 5: Compartilhamento — 2026-11-15
+
+### Adicionado
+- **Copiar resposta** com pergunta, fontes completas (seguradora, produto, documento, versão, vigência,
+  página física/impressa, seção) e o aviso de conteúdo gerado por IA.
+- **Envio por e-mail** pelo SMTP corporativo: destinatários, assunto e mensagem; etapa de confirmação;
+  até 5 destinatários e 30 envios por dia; falhas tratadas e registradas (`email_delivery_logs`).
+- **Link interno** para uma resposta salva, aberto só por funcionários logados; pode ser desativado.
+- **Imprimir / salvar em PDF** pelo próprio navegador (sem custo), com versão de impressão limpa.
+- **Minhas consultas**: histórico pessoal com busca e página de cada consulta.
+- Testes: 72 automáticos no site + 34 no processamento, e 14 no navegador.
+
 ## [0.4.0] — Etapa 4: Inteligência — 2026-11-15
 
 ### Adicionado
@@ -94,7 +106,7 @@
 
 | Item | Depende de |
 |---|---|
-| Teste de envio real de e-mail (hoje testado com servidor SMTP de teste). Enquanto isso, o painel mostra o link do convite para entrega manual | Dados do SMTP corporativo (ainda não disponíveis) |
+| Teste de envio real de e-mail (convites e respostas; hoje testado com servidor SMTP de teste). Enquanto isso, o painel mostra o link do convite para entrega manual | Dados do SMTP corporativo (ainda não disponíveis) |
 | Construção e teste da imagem Docker num ambiente com Docker ativo | Servidor ou máquina com Docker (o ambiente de desenvolvimento atual não tem o serviço Docker) |
 | CSP com *nonce* (remover `'unsafe-inline'`) | Etapa 7 |
 | Construir e testar as imagens Docker (site e worker) | Máquina com Docker ativo (indisponível neste ambiente de desenvolvimento) |

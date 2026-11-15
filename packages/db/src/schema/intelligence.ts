@@ -170,3 +170,42 @@ export const aiUsageLogs = pgTable(
     index("ai_usage_logs_user_idx").on(t.userId, t.createdAt),
   ],
 );
+
+/**
+ * Link interno para uma resposta salva: só funcionários logados e autorizados abrem.
+ * Quem criou pode revogar. Nunca torna documentos ou respostas públicos.
+ */
+export const sharedAnswers = pgTable(
+  "shared_answers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    messageId: uuid()
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    createdBy: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("shared_answers_message_idx").on(t.messageId)],
+);
+
+/** Registro de cada envio de resposta por e-mail (sem o conteúdo da resposta). */
+export const emailDeliveryLogs = pgTable(
+  "email_delivery_logs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    messageId: uuid().references(() => messages.id, { onDelete: "set null" }),
+    userId: uuid().references(() => users.id, { onDelete: "set null" }),
+    recipients: text().array().notNull(),
+    subject: text().notNull(),
+    status: text().$type<"enviado" | "falhou">().notNull(),
+    error: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("email_delivery_logs_user_idx").on(t.userId, t.createdAt),
+    check("email_delivery_logs_status_check", sql`${t.status} in ('enviado','falhou')`),
+  ],
+);

@@ -47,6 +47,20 @@ Use o botão **Sair** no canto superior direito, principalmente em computadores 
 - A resposta é gerada por IA com base nos documentos: **valide antes de usar numa decisão contratual**.
 - Avalie a resposta (Útil / Não ajudou / Está incorreta). Isso ajuda a melhorar o sistema.
 
+### Copiar, enviar e compartilhar
+
+Abaixo de cada resposta:
+- **Copiar resposta**: copia pergunta, resposta, fontes e o aviso de IA, prontos para colar.
+- **Enviar por e-mail**: informe até 5 destinatários, o assunto e uma mensagem; revise e **confirme** o envio.
+- **Compartilhar link interno**: gera um endereço que só abre para funcionários logados na Central.
+  Você pode **desativar** o link quando quiser.
+- **Imprimir / salvar em PDF**: abre a versão para impressão; no navegador, escolha "Salvar como PDF".
+
+### Minhas consultas
+
+O menu **Minhas consultas** guarda o seu histórico (só você vê). Abra uma consulta para copiar, enviar,
+compartilhar ou imprimir de novo.
+
 ### Dicas
 
 - Use os termos que estão nas condições gerais (ex.: "alagamento", "danos elétricos", "franquia").

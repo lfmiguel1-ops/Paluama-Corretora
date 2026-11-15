@@ -8,6 +8,12 @@ export function adminInvitationUrl(): string {
   return readFileSync(path.resolve(import.meta.dirname, ".mail/admin-invite.txt"), "utf8").trim();
 }
 
+/** E-mails recebidos pelo servidor SMTP de teste para um destinatário. */
+export function emailsTo(to: string): Array<{ to: string; subject: string; text: string }> {
+  const messages = JSON.parse(readFileSync(mailFile, "utf8")) as Array<{ to: string; subject: string; text: string }>;
+  return messages.filter((m) => m.to.includes(to));
+}
+
 /** Espera chegar um e-mail para o destinatário e devolve o primeiro link encontrado. */
 export async function waitForEmailLink(to: string, contains: string): Promise<string> {
   for (let i = 0; i < 50; i++) {

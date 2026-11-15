@@ -86,9 +86,16 @@ A fila de processamento fica no esquema `pgboss`, criado e mantido pela bibliote
 | `answer_feedback` | Avaliação da resposta | útil / não ajudou / incorreta, comentário |
 | `ai_usage_logs` | Consumo da IA | operação, modelo, tokens (entrada, saída, cache), custo estimado (US$), situação, duração |
 
+## Tabelas da Etapa 5 (compartilhamento)
+
+| Tabela | Finalidade | Campos principais |
+|---|---|---|
+| `shared_answers` | Link interno de uma resposta | resposta, quem criou, quando, desativado em |
+| `email_delivery_logs` | Cada envio por e-mail | resposta, quem enviou, destinatários, assunto, enviado/falhou, erro (o conteúdo não é guardado aqui) |
+
 ## Próximas etapas
 
-Etapas 5–6: `conversations`, `messages`, `message_sources`, `answer_feedback`, `shared_answers`,
+Etapa 6: `conversations`, `messages`, `message_sources`, `answer_feedback`, `shared_answers`,
 `email_delivery_logs`, `ai_usage_logs`.
 
 Os PDFs **não** ficam no banco: ficam numa pasta privada do servidor, nomeados pelo hash SHA-256.

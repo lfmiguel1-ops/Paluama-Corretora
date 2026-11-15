@@ -14,6 +14,7 @@ import {
   type MessageStatus,
   type RetrievalInfo,
 } from "@paluama/db";
+import { AI_DISCLAIMER, type AnswerSourceView } from "@/lib/shared/answer-format";
 import { writeAudit } from "../audit";
 import { validateCitations } from "./citations";
 import { getLlm, type QueryAnalysis } from "./llm";
@@ -34,21 +35,7 @@ export const consultInputSchema = z.object({
 });
 export type ConsultInput = z.input<typeof consultInputSchema>;
 
-export interface SourceView {
-  label: string;
-  versionId: string | null;
-  insurerName: string;
-  productNames: string | null;
-  documentTitle: string;
-  documentType: string;
-  versionLabel: string;
-  validityStatus: string;
-  pageStart: number;
-  pageEnd: number;
-  printedPageStart: string | null;
-  sectionTitle: string | null;
-  excerpt: string;
-}
+export type SourceView = AnswerSourceView;
 
 export type ConsultEvent =
   | { type: "inicio"; conversationId: string }
@@ -65,8 +52,7 @@ export type ConsultEvent =
     }
   | { type: "erro"; message: string };
 
-export const AI_DISCLAIMER =
-  "Conteúdo gerado por IA com base nos documentos identificados. Valide antes de fundamentar uma decisão contratual.";
+export { AI_DISCLAIMER };
 
 async function checkLimits(userId: string, dailyLimit: number, monthlyBudgetUsd: number) {
   const db = getDb();

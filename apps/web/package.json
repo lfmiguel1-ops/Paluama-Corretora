@@ -18,6 +18,7 @@
     "@paluama/core": "^0.1.0",
     "@paluama/db": "^0.1.0",
     "better-auth": "^1.7.25",
+    "marked": "^16.4.2",
     "next": "16.4.6",
     "nodemailer": "^10.5.0",
     "react": "19.3.0",

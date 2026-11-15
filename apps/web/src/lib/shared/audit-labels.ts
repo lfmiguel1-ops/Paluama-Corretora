@@ -27,4 +27,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "document.validity": "Alterou a vigência de documento",
   "ai.consult": "Fez consulta com IA",
   "glossary.save": "Alterou o glossário",
+  "answer.share": "Criou link interno de resposta",
+  "answer.share_revoke": "Desativou link interno de resposta",
+  "answer.email": "Enviou resposta por e-mail",
 };

@@ -8,8 +8,11 @@ import { Navigation, type NavItem } from "./navigation";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
 
-  // Os itens futuros (Histórico, Relatórios) entram nas próximas etapas.
-  const items: NavItem[] = [{ href: "/", label: "Nova consulta", section: "principal" }];
+  // Relatórios entram na Etapa 6.
+  const items: NavItem[] = [
+    { href: "/", label: "Nova consulta", section: "principal" },
+    { href: "/historico", label: "Minhas consultas", section: "principal" },
+  ];
   if (can(user.role, "documents.manage")) {
     items.push({ href: "/biblioteca", label: "Documentos", section: "biblioteca" });
     items.push({ href: "/biblioteca/catalogo", label: "Catálogo", section: "biblioteca" });
@@ -22,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen flex-col lg:flex-row">
       <Navigation items={items} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-end gap-3 border-b border-border bg-surface px-4 py-3 sm:px-8">
+        <header className="flex flex-wrap items-center justify-end gap-3 border-b border-border bg-surface px-4 py-3 sm:px-8 print:hidden">
           <Link href="/minha-conta" className="text-right text-sm hover:underline">
             <span className="block font-medium text-foreground">{user.name}</span>
             <span className="block text-xs text-muted">{ROLE_LABELS[user.role]}</span>
@@ -33,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </button>
           </form>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8 sm:py-8 print:max-w-none print:p-0">{children}</main>
       </div>
     </div>
   );

@@ -66,12 +66,12 @@ export function Navigation({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <aside className="hidden w-64 shrink-0 flex-col gap-8 border-r border-border bg-surface p-5 lg:flex">
+      <aside className="hidden w-64 shrink-0 flex-col gap-8 border-r border-border bg-surface p-5 lg:flex print:hidden">
         <BrandMark />
         <NavLinks items={items} pathname={pathname} />
       </aside>
 
-      <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
+      <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden print:hidden">
         <BrandMark />
         <button
           type="button"

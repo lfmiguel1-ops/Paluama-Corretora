@@ -52,6 +52,15 @@
 | Modelo de busca local | Os vetores de significado são calculados no próprio servidor (nenhum texto enviado a terceiros para isso) | ✔ |
 | Envio à Anthropic | Somente os trechos relevantes (até 18) e a pergunta; a API comercial não usa os dados para treinar modelos | Política |
 
+## Compartilhamento (Etapa 5)
+
+| Proteção | Como funciona | Testado |
+|---|---|---|
+| Histórico pessoal | Cada funcionário só vê as próprias consultas | ✔ |
+| Link interno | Exige login e perfil autorizado; nunca é público; quem criou pode desativar | ✔ |
+| E-mail | Só o autor da consulta envia; confirmação antes do envio; até 5 destinatários; 30 envios/dia; envio registrado | ✔ |
+| Conteúdo do e-mail | HTML vindo da resposta é neutralizado; leva fontes e o aviso de que foi gerado por IA | ✔ |
+
 ## O que nunca é registrado
 
 Senhas, tokens de convite ou de recuperação e (a partir da Etapa 3) conteúdo de documentos.

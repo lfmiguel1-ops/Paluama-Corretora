@@ -28,7 +28,10 @@ export type AuditAction =
   | "document.reprocess"
   | "document.validity"
   | "ai.consult"
-  | "glossary.save";
+  | "glossary.save"
+  | "answer.share"
+  | "answer.share_revoke"
+  | "answer.email";
 
 export interface AuditEntry {
   action: AuditAction;

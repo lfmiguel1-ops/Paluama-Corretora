@@ -4,10 +4,9 @@ Plataforma privada da Paluama Corretora de Seguros para consultar condições ge
 documentos contratuais de seguradoras, com respostas em português fundamentadas nos documentos
 aprovados e sempre com a fonte (documento, versão e página).
 
-> **Situação atual: Etapa 4 (Inteligência) concluída.** Além da fundação e da biblioteca, a consulta
-> com IA está pronta: busca híbrida (palavras + significado, com modelo gratuito local), respostas do
-> Claude com citações verificadas, comparação entre seguradoras, glossário e controle de custos.
-> Próxima: Etapa 5 (compartilhamento: copiar, e-mail, histórico).
+> **Situação atual: Etapa 5 (Compartilhamento) concluída.** Fundação, biblioteca, consulta com IA
+> (busca híbrida, citações verificadas, comparação) e compartilhamento (copiar, e-mail, link interno,
+> PDF, histórico) estão prontos e testados. Próxima: Etapa 6 (administração: relatórios, custos, parâmetros).
 
 ## Documentação
 

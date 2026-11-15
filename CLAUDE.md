@@ -25,9 +25,12 @@ implementar → testar → apresentar resultados → registrar pendências → a
 | Tema | Decisão |
 |---|---|
 | Stack | Next.js 16 (App Router) + TypeScript + Tailwind 4, PostgreSQL 16 + pgvector, Docker Compose |
-| Monorepo | npm workspaces: `apps/web` (telas + API), `packages/db` (esquema e migrações). Etapa 3 adiciona `apps/worker` |
+| Monorepo | npm workspaces: `apps/web` (telas + API), `apps/worker` (processamento em segundo plano), `packages/db` (esquema e migrações), `packages/core` (armazenamento, fila, processamento de PDF) |
 | Banco | Drizzle ORM, migrações SQL versionadas em `packages/db/migrations`, colunas em snake_case |
-| Fila de tarefas (Etapa 3) | pg-boss (fila dentro do PostgreSQL; sem Redis) |
+| Fila de tarefas | pg-boss 12 (fila dentro do PostgreSQL, esquema `pgboss`; sem Redis). O site só enfileira (`supervise:false`); manutenção roda no worker |
+| OCR e PDF | qpdf (integridade, senha, conteúdo ativo), poppler (pdftotext/pdftoppm) e **Tesseract direto** (português, `--psm 1`, 300 DPI) para ter a confiança por página. OCRmyPDF não é usado. Tesseract SEMPRE com `OMP_THREAD_LIMIT=1` (o paralelismo interno chega a deixá-lo 100x mais lento) |
+| Armazenamento | PDFs originais em `STORAGE_DIR` (`originais/ab/<sha256>.pdf`), fora da área pública, servidos só por `/api/documentos/versoes/[id]/arquivo` com checagem de perfil |
+| Biblioteca | Estados independentes (processamento, aprovação, vigência). Nada é aprovado, substituído ou marcado como histórico automaticamente. Falha crítica bloqueia aprovação |
 | Login | Better Auth 1.7 (biblioteca local, sem serviço externo), e-mail + senha, sem cadastro público |
 | Senhas | Argon2id (@node-rs/argon2, parâmetros OWASP), mínimo 12 caracteres com letras e números |
 | 2 etapas (MFA) | **Removido por decisão do responsável (15/11/2026).** Não reintroduzir sem nova aprovação |
@@ -55,6 +58,11 @@ implementar → testar → apresentar resultados → registrar pendências → a
   plugin `auditPlugin()`, para ver a resposta final de qualquer plugin adicionado antes dele.
 - Better Auth desliga a checagem de origem em `NODE_ENV=test`; por isso `disableOriginCheck: false`
   e `disableCSRFCheck: false` são explícitos.
+- Limite de login por IP: `AUTH_SIGNIN_RATE_LIMIT` (padrão 10/min). Só os testes no navegador aumentam.
+- Upload de PDF por Server Action (`serverActions.bodySizeLimit` = `MAX_UPLOAD_MB` + 1): mantém a
+  checagem automática de origem (CSRF) do Next.js.
+- `X-Frame-Options: SAMEORIGIN` / `frame-ancestors 'self'`: a tela de revisão mostra o PDF num quadro.
+- Após mudar código, **rode `npm run build` antes dos testes no navegador** (eles usam a versão compilada).
 
 ## Comandos
 
@@ -63,7 +71,8 @@ npm install                      # dependências
 npm run db:migrate               # aplica migrações (usa DATABASE_URL)
 npm run db:generate              # gera migração após mudar packages/db/src/schema
 npm run dev                      # desenvolvimento (http://localhost:3000)
-npm test                         # testes unitários + integração (banco paluama_test)
+npm run worker                   # processamento de PDFs (precisa de qpdf, poppler-utils, tesseract-ocr-por)
+npm test                         # testes unitários + integração (banco paluama_test; usa os PDFs de packages/core/tests/fixtures)
 npm run build && npm run test:e2e   # testes no navegador (banco paluama_e2e)
 npm run admin:create -- --nome "Nome" --email pessoa@paluama.com.br
 ```

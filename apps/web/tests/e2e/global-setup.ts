@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import pg from "pg";
 import { E2E_DATABASE_URL } from "./config";
@@ -9,7 +10,9 @@ export default async function globalSetup() {
   const client = new pg.Client({ connectionString: E2E_DATABASE_URL });
   await client.connect();
   await client.query(`TRUNCATE users, sessions, accounts, verifications, rate_limits,
-    user_invitations, login_attempts, audit_logs, system_settings RESTART IDENTITY CASCADE`);
+    user_invitations, login_attempts, audit_logs, system_settings, insurers, insurance_lines,
+    insurance_modalities, insurance_products, documents, document_products, document_versions,
+    document_pages, document_chunks, document_processing_jobs, document_approvals RESTART IDENTITY CASCADE`);
   await client.end();
 
   const output = execFileSync(
@@ -33,5 +36,9 @@ export function e2eEnv() {
     SMTP_HOST: "127.0.0.1",
     SMTP_PORT: "2525",
     SMTP_SECURE: "false",
+    STORAGE_DIR: path.join(os.tmpdir(), "paluama-e2e-armazenamento"),
+    WORKER_HEALTH_PORT: "3101",
+    // Os testes fazem muitos logins seguidos da mesma máquina.
+    AUTH_SIGNIN_RATE_LIMIT: "200",
   };
 }

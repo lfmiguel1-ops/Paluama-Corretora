@@ -45,6 +45,12 @@ Edite o `.env` (por exemplo com `nano .env`) e preencha:
 - `APP_URL` / `APP_DOMAIN`: endereço definitivo
 - `SMTP_*` e `MAIL_FROM`: dados do e-mail corporativo (conta remetente dedicada, ex.: `nao-responder@`)
 
+Crie a pasta privada dos PDFs (fora de qualquer pasta pública) com o dono usado pelos contêineres:
+
+```bash
+mkdir -p storage && sudo chown 1001:1001 storage && chmod 750 storage
+```
+
 ## 4. Escolher o proxy HTTPS
 
 **Caso A — servidor sem outro site (portas 80/443 livres):** use o Caddy incluído.
@@ -78,7 +84,8 @@ docker compose ps
 curl -s https://inteligencia.paluama.com.br/api/auth/ok
 ```
 
-O segundo comando deve responder `{"ok":true}`.
+O segundo comando deve responder `{"ok":true}`. O serviço `worker` (processamento de PDFs) deve
+aparecer como `healthy` no `docker compose ps`.
 
 ## 7. Backup (obrigatório antes de liberar usuários)
 
@@ -91,6 +98,8 @@ Agende o backup diário (`crontab -e`):
 ```
 0 2 * * * cd /opt/paluama-inteligencia && bash infra/scripts/backup.sh >> backups/backup.log 2>&1
 ```
+
+O backup inclui o banco e a pasta `storage` (PDFs originais).
 
 **Copie a pasta `backups/` para outro local** (outro servidor ou armazenamento externo aprovado).
 Um backup que fica só no mesmo disco não protege contra perda do servidor.
@@ -120,3 +129,6 @@ As migrações do banco rodam automaticamente (serviço `migrate`) antes de a ap
 | "Configuração inválida no .env" | Uma variável obrigatória está vazia; a mensagem diz qual |
 | Certificado não emitido | DNS ainda não propagou ou portas 80/443 bloqueadas |
 | Todos foram deslogados | `BETTER_AUTH_SECRET` foi alterado |
+| Documento parado em "Recebido" | `docker compose logs worker`; o worker recoloca na fila a cada 10 min |
+| Erro de permissão ao enviar PDF | Dono da pasta `storage` deve ser 1001:1001 (ver passo 3) |
+| OCR muito lento | Aumente CPU ou ajuste `WORKER_CONCURRENCY` (1 documento por vez é o padrão) |

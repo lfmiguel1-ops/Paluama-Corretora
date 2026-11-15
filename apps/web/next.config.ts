@@ -14,7 +14,8 @@ const csp = [
   "font-src 'self' data:",
   "connect-src 'self'",
   "frame-src 'self'",
-  "frame-ancestors 'none'",
+  // O próprio site exibe os PDFs em um quadro na tela de revisão; nenhum outro site pode.
+  "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
@@ -27,8 +28,14 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   poweredByHeader: false,
   // O pacote do banco é TypeScript puro dentro do monorepo.
-  transpilePackages: ["@paluama/db"],
-  serverExternalPackages: ["@node-rs/argon2"],
+  transpilePackages: ["@paluama/db", "@paluama/core"],
+  serverExternalPackages: ["@node-rs/argon2", "pg-boss"],
+  experimental: {
+    serverActions: {
+      // Upload de PDFs pelo formulário: limite + folga para os dados do formulário.
+      bodySizeLimit: `${Number(process.env.MAX_UPLOAD_MB ?? 100) + 1}mb`,
+    },
+  },
   // Tailwind CSS é processado pelo carregador oficial do Turbopack.
   turbopack: {
     rules: {
@@ -43,7 +50,7 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
         ],

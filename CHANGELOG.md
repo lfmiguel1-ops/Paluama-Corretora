@@ -1,5 +1,30 @@
 # Histórico de mudanças
 
+## [0.3.0] — Etapa 3: Biblioteca — 2026-11-15
+
+### Adicionado
+- Catálogo gerenciável pelo painel: seguradoras, ramos, modalidades e produtos (ativar/inativar).
+- Documentos com várias versões; vínculo com vários produtos; tipos documentais previstos.
+- Envio de PDF com orientações de qualidade, validação do formato real, limite de tamanho e
+  **detecção de duplicados** (SHA-256); armazenamento privado do original.
+- Worker de processamento em segundo plano (fila pg-boss): recusa PDFs corrompidos, com senha ou com
+  conteúdo ativo; extrai texto por página; OCR em português nas páginas sem texto, com confiança.
+- Alertas por página (sem texto, OCR fraco/crítico, valores com baixa confiança, possível tabela, ruído),
+  número impresso da página, detecção de cláusulas/seções e trechos pesquisáveis (busca textual em português).
+- Relatório de qualidade (Apto / Apto com ressalvas / Falha crítica).
+- Revisão lado a lado (PDF original × texto extraído), aprovação com vigência, rejeição com motivo,
+  reprocessamento, alteração de vigência e histórico de decisões. Nada é aprovado ou tornado "histórico"
+  automaticamente.
+- PDF servido só a usuários logados (funcionário: só versões aprovadas).
+- Docker: imagem do worker com qpdf, poppler e Tesseract (português); pasta de PDFs incluída no backup.
+- Testes: 81 automáticos (com PDFs de teste digital, digitalizado, ilegível, corrompido, com senha,
+  com JavaScript e falso) e 9 no navegador.
+
+### Alterado
+- OCR feito com o Tesseract diretamente (o mesmo motor usado pelo OCRmyPDF), para obter a confiança de
+  cada página e alimentar os alertas de revisão.
+- Limite de tentativas de login por IP configurável (`AUTH_SIGNIN_RATE_LIMIT`, padrão 10 por minuto).
+
 ## [0.2.1] — Ajustes da Etapa 2 — 2026-11-15
 
 ### Alterado
@@ -42,8 +67,10 @@
 
 | Item | Depende de |
 |---|---|
-| Teste de envio real de e-mail (hoje testado com servidor SMTP de teste) | Dados do SMTP corporativo |
+| Teste de envio real de e-mail (hoje testado com servidor SMTP de teste). Enquanto isso, o painel mostra o link do convite para entrega manual | Dados do SMTP corporativo (ainda não disponíveis) |
 | Construção e teste da imagem Docker num ambiente com Docker ativo | Servidor ou máquina com Docker (o ambiente de desenvolvimento atual não tem o serviço Docker) |
-| Tabelas `roles`/`user_roles` substituídas por coluna `users.role` | Sua aprovação (ver DATABASE.md) |
-| Enviar o código ao GitHub (`lfmiguel1-ops/Paluama-Corretora`) | Autorizar o acesso do Claude ao repositório |
 | CSP com *nonce* (remover `'unsafe-inline'`) | Etapa 7 |
+| Construir e testar as imagens Docker (site e worker) | Máquina com Docker ativo (indisponível neste ambiente de desenvolvimento) |
+| Testar o OCR com PDFs reais das seguradoras (hoje com amostras fictícias) | Amostra de 10 a 20 PDFs reais |
+| Importação por URL pública com proteção contra SSRF | Etapa 6, conforme o cronograma |
+| Busca por significado (embeddings) e glossário de termos | Etapa 4 |

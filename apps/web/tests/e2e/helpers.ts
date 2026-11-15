@@ -42,3 +42,7 @@ export async function shot(page: Page, name: string) {
 }
 
 export { expect };
+
+/** Credenciais da administradora criada nos testes (a senha é trocada no teste de "troca de senha"). */
+export const ADMIN_EMAIL = "ana.admin@paluama.com.br";
+export const ADMIN_PASSWORD_FINAL = "Paluama nova senha 2027";

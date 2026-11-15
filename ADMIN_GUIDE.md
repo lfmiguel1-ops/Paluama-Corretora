@@ -1,5 +1,33 @@
 # Guia do administrador
 
+## Biblioteca de documentos
+
+Menu **Biblioteca** (administradores e gestores documentais).
+
+**1. Catálogo** — cadastre seguradoras, ramos (com modalidades) e produtos. Para retirar um item de uso,
+desmarque **Ativo** (nada é apagado).
+
+**2. Enviar documento** — escolha seguradora, ramo, tipo e nome, informe a versão (como aparece no
+documento) e anexe o PDF. Siga as orientações da própria tela (PDF com texto selecionável é o ideal).
+Para atualizar um documento existente, abra-o e use **Enviar nova versão**: as versões anteriores ficam guardadas.
+
+**3. Processamento** — automático, em segundo plano. A tela se atualiza sozinha. O sistema recusa
+arquivos corrompidos, com senha, com scripts ou repetidos, sempre explicando o motivo.
+
+**4. Revisão** — confira o **Relatório de qualidade** e, em **Conferência lado a lado**, compare a página
+original com o texto extraído. Páginas com alerta aparecem em amarelo (conferir) ou vermelho (problema
+grave). Atenção especial a tabelas, valores em R$ e percentuais.
+
+**5. Decisão**
+- **Aprovar para consulta**: informe a vigência (vigente, não confirmada ou histórico) e as datas, se conhecidas.
+  Se houver outra versão vigente do mesmo documento, marque a opção para torná-la *Histórico* — só quando
+  esta versão de fato a substitui.
+- **Rejeitar**: explique o motivo; a versão não será usada nas consultas.
+- **Reprocessar**: refaz a extração; a versão volta para revisão.
+- Documentos com **Falha crítica** não podem ser aprovados: envie um arquivo melhor.
+
+Só versões **aprovadas** são usadas nas consultas (Etapa 4).
+
 ## Perfis de acesso
 
 | Perfil | Pode |

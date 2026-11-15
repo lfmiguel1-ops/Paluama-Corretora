@@ -50,9 +50,28 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-Central de Inteligência Paluama <nao-responder@paluama.com.br>}
       TRUSTED_IP_HEADER: x-forwarded-for
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+    volumes:
+      # PDFs originais: pasta privada do servidor, compartilhada com o worker.
+      - ${STORAGE_HOST_DIR:-./storage}:/data/storage
     # Publicado só no próprio servidor (127.0.0.1). Quem recebe a internet é o proxy HTTPS.
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [interno]
+
+  # Processamento de documentos em segundo plano (validação, OCR, extração de texto).
+  worker:
+    build: { context: ., target: worker }
+    image: paluama-inteligencia-worker:latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-paluama}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-paluama}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+      MAX_PDF_PAGES: ${MAX_PDF_PAGES:-2000}
+    volumes:
+      - ${STORAGE_HOST_DIR:-./storage}:/data/storage
     depends_on:
       migrate: { condition: service_completed_successfully }
     networks: [interno]

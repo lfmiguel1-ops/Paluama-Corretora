@@ -4,9 +4,9 @@ Plataforma privada da Paluama Corretora de Seguros para consultar condições ge
 documentos contratuais de seguradoras, com respostas em português fundamentadas nos documentos
 aprovados e sempre com a fonte (documento, versão e página).
 
-> **Situação atual: Etapa 2 (Fundação) concluída.** Login, convites, perfis, gestão de usuários
-> e auditoria estão prontos e testados, com a identidade visual da Paluama. A biblioteca de documentos
-> (Etapa 3) e a pesquisa com IA (Etapa 4) vêm a seguir.
+> **Situação atual: Etapa 3 (Biblioteca) concluída.** Login, usuários, auditoria, catálogo de
+> seguradoras/ramos/produtos, envio de PDFs, processamento com OCR, revisão lado a lado, aprovação e
+> vigência estão prontos e testados. A pesquisa com IA (Etapa 4) vem a seguir.
 
 ## Documentação
 
@@ -23,7 +23,8 @@ aprovados e sempre com a fonte (documento, versão e página).
 
 ## Começo rápido (desenvolvimento)
 
-Requisitos: Node.js 22+ e Docker.
+Requisitos: Node.js 22+, Docker e, para o processamento de PDFs, `qpdf`, `poppler-utils` e
+`tesseract-ocr` com o idioma português (`tesseract-ocr-por`).
 
 ```bash
 docker compose -f compose.dev.yaml up -d
@@ -50,6 +51,12 @@ npm run admin:create -- --nome "Seu Nome" --email voce@paluama.com.br
 
 ```bash
 npm run dev
+```
+
+Em outro terminal, o processamento de PDFs (inclua `STORAGE_DIR` no `apps/web/.env.local`):
+
+```bash
+npm run worker
 ```
 
 Abra o link de convite exibido pelo comando `admin:create`, defina a senha e entre em

@@ -16,4 +16,13 @@ export const AUDIT_LABELS: Record<string, string> = {
   "user.deactivate": "Inativou usuário",
   "user.invitation_sent": "Reenviou convite",
   "user.import_csv": "Importou usuários por CSV",
+  "catalog.create": "Cadastrou item do catálogo",
+  "catalog.update": "Alterou item do catálogo",
+  "document.upload": "Enviou novo documento",
+  "document.version_upload": "Enviou nova versão de documento",
+  "document.update": "Alterou dados de documento",
+  "document.approve": "Aprovou versão de documento",
+  "document.reject": "Rejeitou versão de documento",
+  "document.reprocess": "Pediu reprocessamento de documento",
+  "document.validity": "Alterou a vigência de documento",
 };

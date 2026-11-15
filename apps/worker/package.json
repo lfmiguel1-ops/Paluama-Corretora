@@ -1,0 +1,16 @@
+{
+  "name": "@paluama/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Processamento de documentos em segundo plano (validação, OCR, extração, trechos).",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "^5.9.3"
+  }
+}

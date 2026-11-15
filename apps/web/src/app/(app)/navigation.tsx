@@ -8,16 +8,20 @@ import { BrandMark } from "@/components/ui";
 export interface NavItem {
   href: string;
   label: string;
-  section: "principal" | "administracao";
+  section: "principal" | "biblioteca" | "administracao";
 }
 
-function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+function isActive(pathname: string, href: string, all: NavItem[]) {
+  if (href === "/") return pathname === "/";
+  if (!(pathname === href || pathname.startsWith(`${href}/`))) return false;
+  // Se um item mais específico também combina (ex.: /biblioteca/catalogo), ele é que fica ativo.
+  return !all.some((i) => i.href !== href && i.href.startsWith(`${href}/`) && (pathname === i.href || pathname.startsWith(`${i.href}/`)));
 }
 
 function NavLinks({ items, pathname, onNavigate }: { items: NavItem[]; pathname: string; onNavigate?: () => void }) {
   const sections: Array<{ key: NavItem["section"]; title: string }> = [
     { key: "principal", title: "Consulta" },
+    { key: "biblioteca", title: "Biblioteca" },
     { key: "administracao", title: "Administração" },
   ];
   return (
@@ -30,7 +34,7 @@ function NavLinks({ items, pathname, onNavigate }: { items: NavItem[]; pathname:
             <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wide text-muted">{title}</p>
             <ul className="flex flex-col gap-1">
               {sectionItems.map((item) => {
-                const active = isActive(pathname, item.href);
+                const active = isActive(pathname, item.href, items);
                 return (
                   <li key={item.href}>
                     <Link

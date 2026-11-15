@@ -146,7 +146,8 @@ function createAuth() {
       window: 60,
       max: 120,
       customRules: {
-        "/sign-in/email": { window: 60, max: 10 },
+        // Padrão: 10 tentativas de login por minuto por IP (ajustável só para testes automatizados).
+        "/sign-in/email": { window: 60, max: Number(process.env.AUTH_SIGNIN_RATE_LIMIT ?? 10) },
         "/request-password-reset": { window: 300, max: 5 },
         "/reset-password": { window: 300, max: 10 },
       },

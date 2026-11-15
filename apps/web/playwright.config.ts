@@ -10,7 +10,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
   workers: 1,
-  timeout: 60_000,
+  timeout: 120_000,
   globalSetup: "./tests/e2e/global-setup.ts",
   outputDir: "tests/e2e/.results",
   use: {
@@ -23,6 +23,14 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     { command: "node tests/e2e/mail-sink.mjs", port: 2525, reuseExistingServer: false },
+    {
+      // O worker processa os PDFs enviados durante os testes.
+      command: "npx tsx ../worker/src/index.ts",
+      url: "http://127.0.0.1:3101/saude",
+      reuseExistingServer: false,
+      env: e2eEnv(),
+      timeout: 60_000,
+    },
     {
       command: "npx next start -p 3100",
       url: "http://localhost:3100/entrar",

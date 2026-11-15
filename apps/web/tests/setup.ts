@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach } from "vitest";
 import { getDb, getPool } from "@paluama/db";
+import { stopBoss } from "@paluama/core/queue";
 import { setEmailSinkForTests, type OutgoingEmail } from "@/lib/server/email";
 
 /** E-mails "enviados" durante o teste atual. */
@@ -13,11 +14,15 @@ beforeEach(async () => {
   });
   await getDb().execute(sql`
     TRUNCATE users, sessions, accounts, verifications, rate_limits,
-             user_invitations, login_attempts, audit_logs, system_settings
+             user_invitations, login_attempts, audit_logs, system_settings,
+             insurers, insurance_lines, insurance_modalities, insurance_products, documents,
+             document_products, document_versions, document_pages, document_chunks,
+             document_processing_jobs, document_approvals
     RESTART IDENTITY CASCADE
   `);
 });
 
 afterAll(async () => {
+  await stopBoss();
   await getPool().end();
 });

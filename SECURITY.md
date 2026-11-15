@@ -23,13 +23,28 @@
 | SQL injection | Todas as consultas via Drizzle com parâmetros | Padrão |
 | XSS | React escapa o conteúdo; e-mails escapam HTML; CSP como segunda barreira | Padrão |
 
+## Biblioteca de documentos (Etapa 3)
+
+| Proteção | Como funciona | Testado |
+|---|---|---|
+| Formato real | Além da extensão, o arquivo precisa começar com a assinatura `%PDF-` | ✔ |
+| Tamanho | Limite configurável (`MAX_UPLOAD_MB`, padrão 100 MB) e de páginas (`MAX_PDF_PAGES`, padrão 2000) | ✔ |
+| PDF corrompido | `qpdf --check`; recusado com explicação | ✔ |
+| PDF com senha | Recusado (pede versão sem senha) | ✔ |
+| Conteúdo malicioso | PDF descompactado e verificado: JavaScript, ações de abertura, arquivos embutidos e mídia são recusados | ✔ |
+| Duplicados | SHA-256 único: o mesmo arquivo nunca entra duas vezes | ✔ |
+| Armazenamento | Pasta privada fora da área pública, nome = hash, gravação atômica, proteção contra caminhos fora da pasta | ✔ |
+| Acesso aos PDFs | Só por rota autenticada; funcionário só abre versão aprovada; sem cache; anônimo recebe 401 | ✔ |
+| Ferramentas externas | Executadas sem shell, com argumentos separados e limite de tempo | ✔ |
+| Aprovação | Somente gestor documental/administrador; falha crítica não pode ser aprovada; nada vira "histórico" sozinho | ✔ |
+| Auditoria | Envio, aprovação, rejeição, reprocessamento, vigência e catálogo | ✔ |
+
 ## O que nunca é registrado
 
 Senhas, tokens de convite ou de recuperação e (a partir da Etapa 3) conteúdo de documentos.
 
 ## Melhorias planejadas
 
-- Etapa 3: validação real de PDFs (assinatura, `qpdf --check`, sem JavaScript embutido), limite de tamanho, PDFs fora da área pública, servidos só a usuários logados.
 - Etapa 3/6: importação por URL com proteção contra SSRF (bloqueio de IPs internos, inclusive após redirecionamentos).
 - Etapa 4: proteção contra *prompt injection* (documentos tratados como dados, nunca como instruções).
 - Etapa 6: política de retenção de auditoria e logs configurável.

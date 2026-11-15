@@ -2,8 +2,13 @@
   "name": "paluama-inteligencia",
   "private": true,
   "description": "Central de Inteligência em Seguros Paluama",
-  "workspaces": ["apps/*", "packages/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
@@ -14,6 +19,8 @@
     "test:e2e": "npm run test:e2e -w apps/web",
     "db:generate": "npm run generate -w packages/db",
     "db:migrate": "npm run migrate -w packages/db",
-    "admin:create": "npm run admin:create -w apps/web"
+    "admin:create": "npm run admin:create -w apps/web",
+    "worker": "npm run start -w apps/worker",
+    "worker:dev": "npm run dev -w apps/worker"
   }
 }

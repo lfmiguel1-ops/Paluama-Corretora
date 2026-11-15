@@ -8,7 +8,8 @@ Navegador ──HTTPS──▶ Proxy (Caddy ou Nginx) ──▶ app (Next.js, po
                                                    ├──▶ PostgreSQL 16 + pgvector (rede interna do Docker)
                                                    └──▶ SMTP corporativo (convites, recuperação de senha)
 
-Etapa 3+: worker (OCR, extração, indexação) ◀── fila pg-boss no PostgreSQL
+app ──enfileira──▶ fila pg-boss (no PostgreSQL) ──▶ worker (qpdf, poppler, Tesseract)
+app e worker ──▶ pasta privada de PDFs (STORAGE_DIR, fora da área pública)
 Etapa 4+: app/worker ──▶ API do Claude (Anthropic) e provedor de embeddings
 ```
 
@@ -18,8 +19,27 @@ Etapa 4+: app/worker ──▶ API do Claude (Anthropic) e provedor de embedding
   unaccent (busca textual sem acentos). Não é exposto à internet.
 - **Proxy HTTPS** (Caddy com certificado automático, ou o Nginx já existente no servidor)
   é a única porta de entrada.
-- **Processamento pesado** (OCR, extração de PDFs) ficará num serviço separado (`apps/worker`,
-  Etapa 3), para nunca deixar o site lento.
+- **Processamento pesado** (validação, OCR, extração de PDFs) roda num serviço separado
+  (`apps/worker`), para nunca deixar o site lento.
+
+## Processamento de um PDF
+
+1. **Envio** (site): extensão `.pdf`, assinatura `%PDF-`, tamanho máximo, hash SHA-256
+   (duplicado é recusado), arquivo gravado em `STORAGE_DIR` e versão criada como *Recebido*.
+2. **Fila**: o site enfileira `processar-documento` (pg-boss). Até 3 tentativas em caso de falha inesperada;
+   a cada 10 min o worker recoloca na fila versões esquecidas.
+3. **Worker**:
+   - senha de abertura (`qpdf --requires-password`) → recusa;
+   - integridade (`qpdf --check`) → corrompido é recusado;
+   - conteúdo ativo (JavaScript, ações de abertura, arquivos embutidos), procurado no PDF descompactado → recusa;
+   - páginas (`pdfinfo`), texto digital por página (`pdftotext -layout`);
+   - páginas sem texto → imagem a 300 DPI (`pdftoppm`) → Tesseract em português, com confiança por página;
+   - alertas por página: sem texto, OCR fraco/crítico, valores (R$/%) com baixa confiança, possível tabela, texto ruidoso;
+   - número impresso da folha, quando diferente da posição física;
+   - cláusulas/seções e trechos de ~380 palavras com sobreposição, sem misturar seções, com páginas de início/fim;
+   - veredito: *Apto*, *Apto com ressalvas* ou *Falha crítica* → *Aguardando revisão*.
+4. **Revisão** (site): página original e texto extraído lado a lado; aprovar (com vigência), rejeitar
+   (com motivo) ou reprocessar. Nada vira "histórico" sem o revisor pedir.
 
 ## Estrutura de pastas
 
@@ -27,14 +47,16 @@ Etapa 4+: app/worker ──▶ API do Claude (Anthropic) e provedor de embedding
 paluama-inteligencia/
 ├── apps/web/                 Next.js: telas + API
 │   ├── src/app/(publico)/    Telas sem login: entrar, convite, recuperar senha
-│   ├── src/app/(app)/        Telas com login: início, minha conta, administração
+│   ├── src/app/(app)/        Telas com login: início, minha conta, biblioteca, administração
 │   ├── src/app/api/auth/     Rotas de autenticação (Better Auth)
 │   ├── src/lib/server/       Código só do servidor: auth, sessão, usuários, e-mail, auditoria
 │   ├── src/lib/shared/       Regras usadas no servidor e na tela: permissões, senha, CSV
 │   ├── src/components/ui/    Componentes visuais básicos
 │   ├── scripts/              create-admin.mts (primeiro administrador)
 │   └── tests/                unit/, integration/ (Vitest), e2e/ (Playwright)
+├── apps/worker/              Processamento em segundo plano (fila → processVersion)
 ├── packages/db/              Esquema Drizzle, cliente do banco e migrações SQL
+├── packages/core/            Armazenamento, fila e processamento de PDF (+ PDFs de teste em tests/fixtures)
 ├── infra/                    Caddyfile, exemplo Nginx, scripts de backup e diagnóstico
 ├── .claude/skills/           Skills de apoio ao desenvolvimento
 ├── compose.yaml              Produção
@@ -59,6 +81,7 @@ paluama-inteligencia/
 | Better Auth em vez de login "feito à mão" | Biblioteca madura, local, gratuita; reduz código próprio na área mais sensível |
 | Sessões no banco, sem cache em cookie | Suspensão tem efeito imediato |
 | Cache Components do Next 16 desligado | Todas as telas dependem do usuário; simplicidade de manutenção |
-| Fila no PostgreSQL (pg-boss, Etapa 3) | Um serviço a menos para instalar, monitorar e fazer backup |
+| Fila no PostgreSQL (pg-boss) | Um serviço a menos para instalar, monitorar e fazer backup |
+| Tesseract direto (sem OCRmyPDF) | Mesmo motor de OCR, mas com confiança por página, que alimenta os alertas de revisão; menos dependências |
 | Imagem Debian (não Alpine) | Compatibilidade do módulo nativo Argon2 |
 | Sem fontes externas | Nada é baixado de terceiros no navegador; funciona com CSP restrita |

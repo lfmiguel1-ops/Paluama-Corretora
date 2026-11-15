@@ -17,7 +17,16 @@ export type AuditAction =
   | "user.reactivate"
   | "user.deactivate"
   | "user.invitation_sent"
-  | "user.import_csv";
+  | "user.import_csv"
+  | "catalog.create"
+  | "catalog.update"
+  | "document.upload"
+  | "document.version_upload"
+  | "document.update"
+  | "document.approve"
+  | "document.reject"
+  | "document.reprocess"
+  | "document.validity";
 
 export interface AuditEntry {
   action: AuditAction;

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Backup do banco de dados (e, a partir da Etapa 3, dos PDFs).
 # Uso (na pasta do projeto, no servidor):  bash infra/scripts/backup.sh
+# Copia o banco e os PDFs originais.
 # Agende diariamente no cron, por exemplo às 2h:
 #   0 2 * * * cd /opt/paluama-inteligencia && bash infra/scripts/backup.sh >> backups/backup.log 2>&1
 #
@@ -33,10 +34,11 @@ chmod 600 "$DB_FILE"
 sha256sum "$DB_FILE" > "$DB_FILE.sha256"
 echo "[$(date -Is)] Backup do banco concluído ($(du -h "$DB_FILE" | cut -f1))."
 
-# A partir da Etapa 3: arquivos PDF (pasta definida em STORAGE_DIR).
-if [ -n "${STORAGE_DIR:-}" ] && [ -d "${STORAGE_DIR}" ]; then
+# Arquivos PDF originais (pasta do servidor definida em STORAGE_HOST_DIR, padrão ./storage).
+STORAGE_HOST_DIR="${STORAGE_HOST_DIR:-./storage}"
+if [ -d "$STORAGE_HOST_DIR" ]; then
   FILES_ARCHIVE="$BACKUP_DIR/arquivos_${STAMP}.tar.gz"
-  tar -czf "$FILES_ARCHIVE" -C "$STORAGE_DIR" .
+  tar -czf "$FILES_ARCHIVE" -C "$STORAGE_HOST_DIR" .
   chmod 600 "$FILES_ARCHIVE"
   echo "[$(date -Is)] Backup dos arquivos concluído."
 fi

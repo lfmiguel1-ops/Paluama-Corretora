@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
+    "@paluama/core": "^0.1.0",
     "@paluama/db": "^0.1.0",
     "better-auth": "^1.7.25",
     "next": "16.4.6",

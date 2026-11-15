@@ -35,16 +35,48 @@ Restrições: `users.role ∈ {administrador, gestor_documental, funcionario}`,
 
 | Sugerido | Implementado | Motivo |
 |---|---|---|
-| `roles` + `user_roles` | Coluna `users.role` com restrição | Os 3 perfis são fixos e cada pessoa tem um perfil; menos tabelas e menos chance de erro. Se no futuro houver perfis configuráveis, migra-se para tabelas próprias. **Sujeito à sua aprovação.** |
+| `roles` + `user_roles` | Coluna `users.role` com restrição | Os 3 perfis são fixos e cada pessoa tem um perfil; menos tabelas e menos chance de erro. Se no futuro houver perfis configuráveis, migra-se para tabelas próprias. **Aprovado em 15/11/2026.** |
 | `password_reset_tokens` | `verifications` (da biblioteca de login) | Mesmo papel, com token gravado só como hash |
 | — | `sessions`, `accounts`, `rate_limits`, `login_attempts` | Necessárias para sessões revogáveis e bloqueio de tentativas |
 | Verificação em 2 etapas (tabela `two_factors`) | Removida na migração `0002_remover_duas_etapas` | Decisão do responsável pelo projeto |
 
+## Tabelas da Etapa 3 (biblioteca)
+
+### Catálogo
+
+| Tabela | Finalidade | Campos principais |
+|---|---|---|
+| `insurers` | Seguradoras | nome (único, sem diferenciar maiúsculas), razão social, código SUSEP, site, ativo |
+| `insurance_lines` | Ramos (Automóvel, Empresarial…) | nome (único), descrição, ativo |
+| `insurance_modalities` | Modalidades de um ramo | ramo, nome (único dentro do ramo), ativo |
+| `insurance_products` | Produto de uma seguradora num ramo | seguradora, ramo, modalidade, nome (único por seguradora+ramo), código, ativo |
+
+Itens são **inativados**, nunca apagados (o banco impede apagar o que tem documentos ligados).
+
+### Documentos
+
+| Tabela | Finalidade | Campos principais |
+|---|---|---|
+| `documents` | Documento lógico | seguradora, ramo, modalidade, tipo (condições gerais, especiais, particulares, manual técnico, cláusula adicional, endosso padronizado, tabela de coberturas, complementar), nome, código, observações, quem cadastrou |
+| `document_products` | Produtos a que o documento se aplica | documento, produto |
+| `document_versions` | Cada arquivo enviado | versão, publicação, início/fim de vigência, origem (upload/URL), nome do arquivo, **SHA-256 (único: detecta duplicados)**, tamanho, páginas, caminho no armazenamento, **estado de processamento**, erro, tentativas, **qualidade** + relatório, **estado de aprovação** (quem/quando), **estado de vigência** |
+| `document_pages` | Texto de cada página física | nº físico, nº impresso, texto, método (texto digital/OCR/vazia), confiança do OCR, alertas |
+| `document_chunks` | Trechos para a busca | páginas de início/fim, seção/cláusula, cabeçalho de contexto, conteúdo, `search_vector` (busca textual em português, gerada pelo banco, índice GIN) |
+| `document_processing_jobs` | Histórico de cada processamento | situação, início/fim, erro, etapas com tempos (sem conteúdo do documento) |
+| `document_approvals` | Decisões de revisão | aprovado/rejeitado/reprocessar/histórico/vigência, comentário, quem, quando |
+
+Restrições no banco: estados só aceitam os valores previstos; início de vigência ≤ fim.
+A fila de processamento fica no esquema `pgboss`, criado e mantido pela biblioteca pg-boss.
+
+| Sugerido no planejamento | Implementado | Motivo |
+|---|---|---|
+| `insurer_lines` | Relação derivada de `insurance_products` | Uma seguradora "atua" num ramo quando tem produto nele; evita duas fontes para a mesma informação |
+| `document_sources` | Campos `source_type`/`source_url` na versão | Basta para o upload; a importação por URL (Etapa 6) pode ampliar |
+| `glossary_terms` | Etapa 4 | Usado pela pesquisa |
+
 ## Próximas etapas
 
-Etapa 3: `insurers`, `insurance_lines`, `insurance_modalities`, `insurance_products`,
-`insurer_lines`, `documents`, `document_products`, `document_versions`, `document_pages`,
-`document_chunks`, `document_sources`, `document_processing_jobs`, `document_approvals`, `glossary_terms`.
+Etapa 4: coluna de embeddings (pgvector) em `document_chunks`, `glossary_terms`.
 Etapas 4–6: `conversations`, `messages`, `message_sources`, `answer_feedback`, `shared_answers`,
 `email_delivery_logs`, `ai_usage_logs`.
 

@@ -33,6 +33,11 @@ export type AuditAction =
   | "answer.share_revoke"
   | "answer.email"
   | "document.source_check"
+  | "document.page_create"
+  | "document.page_update"
+  | "document.page_rule"
+  | "document.page_check"
+  | "document.page_import"
   | "settings.update"
   | "settings.test_email";
 

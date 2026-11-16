@@ -14,6 +14,15 @@ import {
   updateValidity,
 } from "@/lib/server/library/documents";
 import { checkSourceNow, importDocumentFromUrl, importVersionFromUrl, inspectUrl, setSourceActive, type InspectResult } from "@/lib/server/library/url-import";
+import {
+  addRule,
+  checkSourcePageNow,
+  createSourcePage,
+  ignoreSourceLink,
+  importSourceLink,
+  removeRule,
+  setSourcePageActive,
+} from "@/lib/server/library/source-pages";
 import { clientIpFromHeaders, userAgentFromHeaders } from "@/lib/server/request-info";
 import { requirePermission } from "@/lib/server/session";
 import type { Permission } from "@/lib/shared/permissions";
@@ -264,5 +273,78 @@ export async function toggleSourceAction(sourceId: string, documentId: string, a
     await setSourceActive(sourceId, active, a);
     revalidatePath(`/biblioteca/documentos/${documentId}`);
     return { success: active ? "Monitoramento reativado." : "Monitoramento pausado." };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Páginas das seguradoras acompanhadas
+// ---------------------------------------------------------------------------
+
+export async function createSourcePageAction(_: FormState, form: FormData): Promise<FormState> {
+  const a = await actor("documents.manage");
+  let pageId = "";
+  const result = await guard(async () => {
+    const created = await createSourcePage({ insurerId: text(form, "insurerId"), name: text(form, "name"), url: text(form, "url") }, a);
+    pageId = created.pageId;
+  });
+  if (result.error) return result;
+  redirect(`/biblioteca/fontes/${pageId}?aviso=criada`);
+}
+
+export async function addRuleAction(pageId: string, _: FormState, form: FormData): Promise<FormState> {
+  const a = await actor("documents.manage");
+  return guard(async () => {
+    await addRule(pageId, { documentId: text(form, "documentId"), linkFilter: text(form, "linkFilter") }, a);
+    revalidatePath(`/biblioteca/fontes/${pageId}`);
+    return { success: "Regra salva. PDFs novos com esse texto serão baixados como nova versão do documento." };
+  });
+}
+
+export async function removeRuleAction(ruleId: string, pageId: string): Promise<FormState> {
+  const a = await actor("documents.manage");
+  return guard(async () => {
+    await removeRule(ruleId, a);
+    revalidatePath(`/biblioteca/fontes/${pageId}`);
+    return { success: "Regra removida." };
+  });
+}
+
+export async function checkSourcePageAction(pageId: string): Promise<FormState> {
+  const a = await actor("documents.manage");
+  return guard(async () => {
+    const r = await checkSourcePageNow(pageId, a);
+    revalidatePath(`/biblioteca/fontes/${pageId}`);
+    if (r.status === "erro") return { error: `Não foi possível ler a página: ${r.error}` };
+    const parts = [`${r.totalLinks} PDF(s) na página.`];
+    parts.push(r.imported.length ? `${r.imported.length} versão(ões) nova(s) baixada(s), aguardando revisão.` : "Nenhuma versão nova para baixar.");
+    if (r.unmatched.length) parts.push(`${r.unmatched.length} PDF(s) novo(s) sem regra: veja a lista abaixo.`);
+    if (r.failures.length) parts.push(`${r.failures.length} falha(s) ao baixar.`);
+    return { success: parts.join(" ") };
+  });
+}
+
+export async function importSourceLinkAction(linkId: string, pageId: string, _: FormState, form: FormData): Promise<FormState> {
+  const a = await actor("documents.manage");
+  return guard(async () => {
+    const r = await importSourceLink(linkId, text(form, "documentId"), a);
+    revalidatePath(`/biblioteca/fontes/${pageId}`);
+    return { success: r.duplicate ? "Este arquivo já estava na biblioteca: nada foi duplicado." : "Baixado. A nova versão está sendo processada e ficará aguardando revisão." };
+  });
+}
+
+export async function ignoreSourceLinkAction(linkId: string, pageId: string): Promise<FormState> {
+  const a = await actor("documents.manage");
+  return guard(async () => {
+    await ignoreSourceLink(linkId, a);
+    revalidatePath(`/biblioteca/fontes/${pageId}`);
+  });
+}
+
+export async function toggleSourcePageAction(pageId: string, active: boolean): Promise<FormState> {
+  const a = await actor("documents.manage");
+  return guard(async () => {
+    await setSourcePageActive(pageId, active, a);
+    revalidatePath(`/biblioteca/fontes/${pageId}`);
+    return { success: active ? "Acompanhamento reativado." : "Acompanhamento pausado." };
   });
 }

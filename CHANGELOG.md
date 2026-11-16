@@ -3,6 +3,21 @@
 ## [0.7.0] — Etapa 7: Homologação (em andamento)
 
 ### Adicionado
+- **Pesquisa pela data da contratação/renovação da apólice** (campo opcional na consulta): cada documento
+  é consultado só na versão vigente naquela data, inclusive versões já históricas; aviso quando a
+  biblioteca não tem a versão da época (sem responder com outra) e quando há versões sem datas.
+  A IA informa qual versão usou. Coluna `data_contratacao` na planilha de homologação.
+- **Acompanhamento das páginas das seguradoras** (Biblioteca › Páginas das seguradoras): a página é lida
+  toda segunda às 6h; a lista de PDFs fica no banco; primeira leitura não baixa nada; PDFs novos que
+  batem com uma regra (texto do link/nome do arquivo) são baixados e ficam aguardando revisão; os demais
+  ficam listados para o gestor; "mudou?" perguntado sem baixar (ETag/Last-Modified); e-mail para
+  administradores e gestores. O gestor também pode baixar versões antigas da página (sinistro).
+  Leitor de páginas aceita até 1.000 links (a página da Allianz tem 308).
+- Aprovação sugere o **início de vigência** lido no próprio PDF; ao marcar a anterior como histórico, a
+  vigência dela termina na véspera.
+- A pesquisa em várias seguradoras considera **todas** as do ramo (antes: as 10 primeiras), com pelo menos
+  3 trechos de cada; a IA responde sobre cada seguradora e, quando o trecho não é conclusivo, indica
+  documento, página e cláusula para leitura.
 - **Ferramenta de homologação** (`npm run homologacao` / `docker compose run --rm homologacao`): lê a
   planilha de perguntas reais (CSV do Excel), roda cada pergunta no sistema — com IA, com outro modelo
   (`--modelo`) ou sem IA (`--sem-ia`, sem custo) — e gera `relatorio.html` e `resultado.csv` com

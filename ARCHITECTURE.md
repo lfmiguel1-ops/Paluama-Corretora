@@ -14,7 +14,9 @@ app ──▶ API do Claude (Anthropic); busca por significado com modelo local 
 app/worker ──▶ sites públicos das seguradoras (importação por URL, com proteção contra SSRF)
 ```
 
-Tarefas agendadas do worker (fuso de São Paulo): verificação das origens monitoradas (segunda, 6h) e
+Tarefas agendadas do worker (fuso de São Paulo): leitura das páginas das seguradoras e verificação das
+origens monitoradas (segunda, 6h; PDFs novos que batem com as regras são baixados e ficam aguardando
+revisão; aviso por e-mail via `@paluama/core/mailer`) e
 limpeza conforme os prazos de guarda (todo dia, 3h30).
 
 - **Uma aplicação web** (`apps/web`) entrega as telas e a API. Roda como servidor Node.js

@@ -36,6 +36,8 @@ export interface SearchResult {
   chunks: RetrievedChunk[];
   insurersInScope: Array<{ id: string; name: string; chunks: number }>;
   insurersWithoutDocuments: string[];
+  /** Com data de referência: seguradoras com documentos, mas sem versão vigente naquela data. */
+  insurersWithoutVersionOnDate: string[];
   expansionTerms: string[];
   warnings: string[];
 }
@@ -75,13 +77,37 @@ export function reciprocalRankFusion(lists: string[][]): Map<string, number> {
   return scores;
 }
 
+/**
+ * De cada documento, a versão aprovada vigente na data (início ≤ data ≤ fim, ou sem fim).
+ * Se houver mais de uma, vale a de início mais recente. Versões sem data de início não entram.
+ */
+function versionsOnDate(date: string): SQL {
+  return sql`select distinct on (v2.document_id) v2.id from document_versions v2
+    where v2.approval_status = 'aprovado' and v2.processing_status = 'processado'
+      and v2.valid_from <= ${date}::date and (v2.valid_until is null or v2.valid_until >= ${date}::date)
+    order by v2.document_id, v2.valid_from desc, v2.approved_at desc nulls last`;
+}
+
+/** O que falta para responder pela data: seguradoras sem versão na data e versões sem data de vigência. */
+async function dateCoverage(filters: ConsultFilters, scopeIds: string[]) {
+  const all = await insurersWithDocuments({ ...filters, referenceDate: null, includeHistorical: true });
+  const missing = all.filter((i) => !scopeIds.includes(i.id)).map((i) => i.name);
+  const parts: SQL[] = [sql`dv.approval_status = 'aprovado'`, sql`dv.valid_from is null`, sql`d.line_id = ${filters.lineId}`];
+  if (filters.insurerIds.length) parts.push(sql`d.insurer_id in ${filters.insurerIds}`);
+  const [undated] = (
+    await getDb().execute<{ n: number }>(sql`select count(*)::int as n from document_versions dv join documents d on d.id = dv.document_id where ${sql.join(parts, sql` and `)}`)
+  ).rows;
+  return { missing, undated: undated?.n ?? 0 };
+}
+
 function baseFilters(filters: ConsultFilters, insurerId: string | null): SQL {
   const parts: SQL[] = [
     sql`dv.approval_status = 'aprovado'`,
     sql`dv.processing_status = 'processado'`,
     sql`d.line_id = ${filters.lineId}`,
   ];
-  if (!filters.includeHistorical) parts.push(sql`dv.validity_status <> 'historico'`);
+  if (filters.referenceDate) parts.push(sql`dv.id in (${versionsOnDate(filters.referenceDate)})`);
+  else if (!filters.includeHistorical) parts.push(sql`dv.validity_status <> 'historico'`);
   if (insurerId) parts.push(sql`d.insurer_id = ${insurerId}`);
   else if (filters.insurerIds.length) parts.push(sql`d.insurer_id in ${filters.insurerIds}`);
   if (filters.productId) {
@@ -200,6 +226,14 @@ export async function hybridSearch({ question, filters, extraTerms = [], maxChun
   }
 
   const scope = await insurersWithDocuments(filters);
+  let insurersWithoutVersionOnDate: string[] = [];
+  if (filters.referenceDate) {
+    const coverage = await dateCoverage(filters, scope.map((s) => s.id));
+    insurersWithoutVersionOnDate = coverage.missing;
+    if (coverage.undated) {
+      warnings.push(`${coverage.undated} versão(ões) aprovada(s) deste ramo não têm data de início de vigência e não puderam ser consideradas na pesquisa por data. Peça ao gestor documental para preencher as datas.`);
+    }
+  }
   const requested = filters.insurerIds;
   const missing = requested.filter((id) => !scope.some((s) => s.id === id));
   const missingNames = missing.length
@@ -245,6 +279,7 @@ export async function hybridSearch({ question, filters, extraTerms = [], maxChun
     chunks,
     insurersInScope: scope.map((s) => ({ id: s.id, name: s.name, chunks: perInsurer.get(s.id) ?? 0 })),
     insurersWithoutDocuments: missingNames,
+    insurersWithoutVersionOnDate,
     expansionTerms,
     warnings,
   };

@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { dayBefore } from "@/lib/shared/validity-date";
+import { and, asc, count, desc, eq, inArray, ne, sql, isNull, or, lt } from "drizzle-orm";
 import { z } from "zod";
 import {
   DOCUMENT_TYPES,
@@ -433,6 +434,23 @@ export async function approveVersion(versionId: string, input: ApproveInput, act
 
     let marked: string[] = [];
     if (data.markPreviousHistorical && data.validityStatus === "vigente") {
+      // A vigência das versões substituídas termina no dia anterior ao início desta (se ainda não tiver fim
+      // e tiver começado antes), para que a pesquisa pela data da contratação escolha a versão certa.
+      const newFrom = data.validFrom ?? version.validFrom;
+      if (newFrom) {
+        await tx
+          .update(documentVersions)
+          .set({ validUntil: dayBefore(newFrom) })
+          .where(
+            and(
+              eq(documentVersions.documentId, version.documentId),
+              ne(documentVersions.id, versionId),
+              eq(documentVersions.validityStatus, "vigente"),
+              isNull(documentVersions.validUntil),
+              or(isNull(documentVersions.validFrom), lt(documentVersions.validFrom, newFrom)),
+            ),
+          );
+      }
       marked = (
         await tx
           .update(documentVersions)

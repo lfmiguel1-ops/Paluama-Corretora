@@ -31,7 +31,7 @@ function sourceText(r: HomologationResult): string {
 /** Planilha de resultados, com colunas em branco para a avaliação de quem conhece o assunto. */
 export function buildResultCsv(results: HomologationResult[]): string {
   const header = [
-    "numero", "pergunta", "ramo", "seguradoras", "situacao", "passou_conferencia_automatica", "termos_faltando",
+    "numero", "pergunta", "ramo", "seguradoras", "data_contratacao", "situacao", "passou_conferencia_automatica", "termos_faltando",
     "documento_esperado_citado", "pagina_esperada_citada", "posicao_do_trecho_certo", "tempo_segundos", "custo_usd",
     "modelo", "fontes", "resposta_obtida", "resposta_esperada", "avaliacao_humana (correta/parcial/incorreta)", "comentario", "erro",
   ];
@@ -40,6 +40,7 @@ export function buildResultCsv(results: HomologationResult[]): string {
     r.row.question,
     r.row.lineName,
     r.row.insurerNames.join(" / "),
+    r.row.referenceDate ? r.row.referenceDate.split("-").reverse().join("/") : "",
     STATUS[r.status] ?? r.status,
     yesNo(r.passed),
     r.checks?.termsMissing.join(" / ") ?? "",
@@ -89,7 +90,7 @@ export function buildHtmlReport(results: HomologationResult[], s: HomologationSu
         : "<p class='muted'>Nenhuma fonte.</p>";
       return `<section class="card ${r.passed === false ? "fail" : r.passed ? "pass" : ""}">
   <h2>${esc(r.row.id)}. ${esc(r.row.question)}</h2>
-  <p class="muted">${esc(r.row.lineName)}${r.row.insurerNames.length ? ` · ${esc(r.row.insurerNames.join(", "))}` : ""} · modo ${esc(r.row.mode)} · ${esc(STATUS[r.status] ?? r.status)} · ${sec(r.durationMs)} s · ${usd(r.costUsd)}</p>
+  <p class="muted">${esc(r.row.lineName)}${r.row.insurerNames.length ? ` · ${esc(r.row.insurerNames.join(", "))}` : ""} · modo ${esc(r.row.mode)}${r.row.referenceDate ? ` · contratação ${r.row.referenceDate.split("-").reverse().join("/")}` : ""} · ${esc(STATUS[r.status] ?? r.status)} · ${sec(r.durationMs)} s · ${usd(r.costUsd)}</p>
   ${r.error ? `<p class="err">${esc(r.error)}</p>` : ""}
   <table class="chk"><tr><th>Conferência automática</th><td>${badge(r.passed, "passou", "falhou")}</td></tr>
   <tr><th>Situação esperada</th><td>${r.row.expectNoAnswer ? "não encontrado" : "respondida"} ${badge(c?.statusOk)}</td></tr>

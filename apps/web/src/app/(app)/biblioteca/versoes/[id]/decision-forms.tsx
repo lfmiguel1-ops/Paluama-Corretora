@@ -7,10 +7,12 @@ import { approveAction, rejectAction, reprocessAction, validityAction } from "..
 export function ApproveForm({
   versionId,
   defaults,
+  validFromHint,
   otherValidCount,
 }: {
   versionId: string;
   defaults: { publishedAt: string | null; validFrom: string | null; validUntil: string | null };
+  validFromHint?: string;
   otherValidCount: number;
 }) {
   return (
@@ -26,7 +28,7 @@ export function ApproveForm({
         <Field label="Data de publicação" htmlFor="ap-publishedAt">
           <Input id="ap-publishedAt" name="publishedAt" type="date" defaultValue={defaults.publishedAt ?? ""} />
         </Field>
-        <Field label="Início de vigência" htmlFor="ap-validFrom">
+        <Field label="Início de vigência" htmlFor="ap-validFrom" hint={validFromHint}>
           <Input id="ap-validFrom" name="validFrom" type="date" defaultValue={defaults.validFrom ?? ""} />
         </Field>
         <Field label="Fim de vigência" htmlFor="ap-validUntil">
@@ -38,7 +40,8 @@ export function ApproveForm({
           <input type="checkbox" name="markPreviousHistorical" className="mt-0.5 size-4" />
           <span>
             Este documento tem {otherValidCount} outra(s) versão(ões) marcada(s) como vigente. Marcar essas versões como
-            <strong> Histórico</strong> (só se esta versão as substitui).
+            <strong> Histórico</strong> (só se esta versão as substitui). A vigência delas termina no dia anterior ao
+            início desta, para a pesquisa pela data da contratação.
           </span>
         </label>
       ) : null}

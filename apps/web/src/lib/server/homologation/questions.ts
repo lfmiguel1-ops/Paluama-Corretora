@@ -15,6 +15,8 @@ export interface QuestionRow {
   expectedDocument: string;
   expectedPage: number | null;
   expectNoAnswer: boolean;
+  /** Data da contratação/renovação (AAAA-MM-DD) para pesquisar nas versões daquela época. */
+  referenceDate: string | null;
 }
 
 /** Colunas aceitas (o cabeçalho é comparado sem acentos, maiúsculas ou espaços). */
@@ -29,6 +31,7 @@ const COLUMNS = {
   expectedDocument: ["documentoesperado", "documento"],
   expectedPage: ["paginaesperada", "pagina"],
   expectNoAnswer: ["semresposta", "naoencontrado"],
+  referenceDate: ["datacontratacao", "datadacontratacao", "datarenovacao", "datareferencia"],
 } as const;
 
 const MODE_ALIASES: Record<string, ConsultMode> = {
@@ -62,6 +65,17 @@ const list = (cell: string) =>
     .split(/[|/\n]/)
     .map((v) => v.trim())
     .filter(Boolean);
+
+/** Aceita 31/12/2025 (como o Excel mostra) ou 2025-12-31. */
+function parseDate(cell: string): string | null | undefined {
+  if (!cell) return null;
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cell);
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cell);
+  const [y, m, d] = br ? [Number(br[3]), Number(br[2]), Number(br[1])] : isoMatch ? [Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3])] : [0, 0, 0];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (!y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return undefined;
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
 
 const yes = (cell: string) => ["sim", "s", "x", "yes", "verdadeiro", "1"].includes(plain(cell));
 
@@ -104,6 +118,9 @@ export function parseQuestions(text: string): ParsedQuestions {
     const expectedPage = pageCell ? Number(pageCell.replace(/[^\d]/g, "")) : null;
     if (pageCell && (!expectedPage || expectedPage < 1)) return void errors.push(`Linha ${line}: página esperada "${pageCell}" não é um número.`);
 
+    const referenceDate = parseDate(cell(r, "referenceDate"));
+    if (referenceDate === undefined) return void errors.push(`Linha ${line}: data da contratação "${cell(r, "referenceDate")}" inválida (use DD/MM/AAAA).`);
+
     const id = cell(r, "id") || String(line - 1);
     if (seen.has(id)) return void errors.push(`Linha ${line}: o número "${id}" está repetido.`);
     seen.add(id);
@@ -120,6 +137,7 @@ export function parseQuestions(text: string): ParsedQuestions {
       expectedDocument: cell(r, "expectedDocument"),
       expectedPage,
       expectNoAnswer: yes(cell(r, "expectNoAnswer")),
+      referenceDate,
     });
   });
   return { rows, errors };

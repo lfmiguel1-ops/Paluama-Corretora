@@ -16,6 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     items.push({ href: "/biblioteca", label: "Documentos", section: "biblioteca" });
     items.push({ href: "/biblioteca/catalogo", label: "Catálogo", section: "biblioteca" });
     items.push({ href: "/biblioteca/glossario", label: "Glossário", section: "biblioteca" });
+    items.push({ href: "/biblioteca/fontes", label: "Páginas das seguradoras", section: "biblioteca" });
   }
   if (can(user.role, "users.manage")) items.push({ href: "/admin/usuarios", label: "Usuários", section: "administracao" });
   if (can(user.role, "reports.view")) items.push({ href: "/admin/relatorios", label: "Relatórios", section: "administracao" });

@@ -370,3 +370,86 @@ export const documentSources = pgTable(
     check("document_sources_status_check", sql`${t.lastStatus} is null or ${t.lastStatus} in ('igual','alterado','erro')`),
   ],
 );
+
+/**
+ * Páginas de condições gerais das seguradoras acompanhadas pelo sistema (ex.: a página de documentos
+ * da Allianz ou a de condições do Residencial da Porto). A página é lida periodicamente; cada PDF novo
+ * que bate com uma regra é baixado e vira uma nova versão "aguardando revisão". Nada é aprovado sozinho.
+ */
+export const sourcePages = pgTable(
+  "source_pages",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    insurerId: uuid()
+      .notNull()
+      .references(() => insurers.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    url: text().notNull(),
+    active: boolean().notNull().default(true),
+    lastCheckedAt: timestamp({ withTimezone: true }),
+    lastStatus: text().$type<"ok" | "erro">(),
+    lastError: text(),
+    createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("source_pages_url_unique").on(t.url),
+    check("source_pages_status_check", sql`${t.lastStatus} is null or ${t.lastStatus} in ('ok','erro')`),
+  ],
+);
+
+/** Regra: PDFs novos da página cujo texto/nome contém o filtro viram versões deste documento. */
+export const sourcePageRules = pgTable(
+  "source_page_rules",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    pageId: uuid()
+      .notNull()
+      .references(() => sourcePages.id, { onDelete: "cascade" }),
+    documentId: uuid()
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    /** Palavras que o texto do link ou o nome do arquivo precisam conter (ex.: "condicoes gerais auto"). */
+    linkFilter: text().notNull(),
+    createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("source_page_rules_page_document_unique").on(t.pageId, t.documentId)],
+);
+
+export const SOURCE_LINK_STATUSES = ["conhecido", "novo", "importado", "ignorado", "erro"] as const;
+export type SourceLinkStatus = (typeof SOURCE_LINK_STATUSES)[number];
+
+/**
+ * Cada PDF já visto numa página. Guardar a lista permite saber o que é novo sem baixar nada.
+ * conhecido = já estava na página na primeira leitura (não é baixado);
+ * novo = apareceu depois e não bate com nenhuma regra (o gestor decide);
+ * importado = virou versão; ignorado = o gestor dispensou; erro = falhou ao baixar.
+ */
+export const sourcePageLinks = pgTable(
+  "source_page_links",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    pageId: uuid()
+      .notNull()
+      .references(() => sourcePages.id, { onDelete: "cascade" }),
+    url: text().notNull(),
+    linkText: text().notNull().default(""),
+    status: text().$type<SourceLinkStatus>().notNull(),
+    documentId: uuid().references(() => documents.id, { onDelete: "set null" }),
+    versionId: uuid().references(() => documentVersions.id, { onDelete: "set null" }),
+    /** Identificadores do arquivo no site, para perguntar "mudou?" sem baixar. */
+    etag: text(),
+    lastModified: text(),
+    sha256: text(),
+    error: text(),
+    firstSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    checkedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("source_page_links_page_url_unique").on(t.pageId, t.url),
+    index("source_page_links_status_idx").on(t.status),
+    check("source_page_links_status_check", sql`${t.status} in ('conhecido','novo','importado','ignorado','erro')`),
+  ],
+);

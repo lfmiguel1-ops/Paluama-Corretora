@@ -6,6 +6,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { getVersionForReview } from "@/lib/server/library/documents";
 import { requirePermission } from "@/lib/server/session";
 import { can } from "@/lib/shared/permissions";
+import { suggestValidityStart } from "@/lib/shared/validity-date";
 import { formatDateTime } from "../../../admin/usuarios/user-badges";
 import { ApprovalBadge, formatDate, ProcessingBadge, QualityBadge, ValidityBadge } from "../../badges";
 import { AutoRefresh } from "./auto-refresh";
@@ -41,6 +42,7 @@ export default async function ReviewPage({
   const pageNumber = Math.min(Math.max(1, Number(sp.pagina) || 1), Math.max(1, pages.length));
   const page = pages.find((p) => p.pageNumber === pageNumber);
   const otherValid = doc.versions.filter((v) => v.id !== version.id && v.validityStatus === "vigente").length;
+  const suggestion = version.validFrom ? null : suggestValidityStart(pages);
   const pageHref = (n: number) => `/biblioteca/versoes/${id}?pagina=${n}`;
 
   return (
@@ -95,7 +97,8 @@ export default async function ReviewPage({
             {version.approvalStatus === "aguardando_revisao" && canApprove && version.qualityStatus !== "falha_critica" ? (
               <ApproveForm
                 versionId={version.id}
-                defaults={{ publishedAt: version.publishedAt, validFrom: version.validFrom, validUntil: version.validUntil }}
+                defaults={{ publishedAt: version.publishedAt, validFrom: version.validFrom ?? suggestion?.date ?? null, validUntil: version.validUntil }}
+                validFromHint={suggestion ? `Sugerida pelo documento (p. ${suggestion.page}): “${suggestion.snippet}”. Confira.` : "Necessária para a pesquisa pela data da contratação."}
                 otherValidCount={otherValid}
               />
             ) : null}

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DOCUMENT_TYPE_LABELS } from "@paluama/core/labels";
-import { Badge, Card, Input, PageHeader, Select } from "@/components/ui";
+import { Alert, Badge, Card, Input, PageHeader, Select } from "@/components/ui";
 import { catalogOptions } from "@/lib/server/library/catalog";
 import { listDocuments } from "@/lib/server/library/documents";
+import { sourcePageAlerts } from "@/lib/server/library/source-pages";
 import { requirePermission } from "@/lib/server/session";
 import { ApprovalBadge, ProcessingBadge, ValidityBadge } from "./badges";
 
@@ -18,9 +19,10 @@ export default async function LibraryPage({
   const sp = await searchParams;
   const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
   const situation = (["pendentes", "aprovados", "erros", "origem_alterada"] as const).find((s) => s === sp.situacao) ?? "";
-  const [options, docs] = await Promise.all([
+  const [options, docs, alerts] = await Promise.all([
     catalogOptions(),
     listDocuments({ insurerId: uuid(sp.seguradora), lineId: uuid(sp.ramo), situation, search: sp.busca }),
+    sourcePageAlerts(),
   ]);
   const linkClass = "inline-flex min-h-10 items-center rounded-md px-4 text-sm font-medium";
 
@@ -36,6 +38,17 @@ export default async function LibraryPage({
           </div>
         }
       />
+      {alerts.aguardando || alerts.novos ? (
+        <div className="mb-4">
+          <Alert tone="warning">
+            Atualizações nas páginas das seguradoras:{" "}
+            {alerts.aguardando ? `${alerts.aguardando} versão(ões) baixada(s) aguardando revisão` : ""}
+            {alerts.aguardando && alerts.novos ? "; " : ""}
+            {alerts.novos ? `${alerts.novos} PDF(s) novo(s) sem regra` : ""}.{" "}
+            <Link href="/biblioteca/fontes" className="font-medium underline">Ver páginas das seguradoras</Link>
+          </Alert>
+        </div>
+      ) : null}
       <Card>
         <form className="mb-4 flex flex-wrap gap-3" role="search">
           <label className="sr-only" htmlFor="busca">Buscar</label>

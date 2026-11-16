@@ -104,4 +104,15 @@ A fila de processamento fica no esquema `pgboss`, criado e mantido pela bibliote
 
 Migração: `0006_importacao_url.sql`.
 
+## Tabelas da Etapa 7 (acompanhamento das páginas)
+
+| Tabela | Finalidade |
+|---|---|
+| `source_pages` | Página de condições gerais de uma seguradora: endereço, ativa, última leitura e erro |
+| `source_page_rules` | Regra: PDFs da página cujo texto/nome contém o filtro viram versões de um documento |
+| `source_page_links` | Cada PDF já visto na página: texto do link, situação (conhecido, novo, importado, ignorado, erro), versão criada, ETag/Last-Modified e hash para saber se mudou sem baixar |
+
+Migração: `0007_acompanhamento_paginas.sql`. A pesquisa pela data da contratação usa as colunas
+`valid_from`/`valid_until` já existentes em `document_versions`.
+
 Os PDFs **não** ficam no banco: ficam numa pasta privada do servidor, nomeados pelo hash SHA-256.

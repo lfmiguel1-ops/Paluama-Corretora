@@ -28,14 +28,34 @@ original com o texto extraído. Páginas com alerta aparecem em amarelo (conferi
 grave). Atenção especial a tabelas, valores em R$ e percentuais.
 
 **5. Decisão**
-- **Aprovar para consulta**: informe a vigência (vigente, não confirmada ou histórico) e as datas, se conhecidas.
+- **Aprovar para consulta**: informe a vigência (vigente, não confirmada ou histórico) e as datas.
+  **Preencha sempre o início de vigência**: sem ele, a versão não entra na pesquisa pela data da
+  contratação (usada pelo sinistro). O sistema sugere a data quando o documento a traz escrita
+  (ex.: "Vigência a partir de 15/11/2026") — confira antes de aprovar.
   Se houver outra versão vigente do mesmo documento, marque a opção para torná-la *Histórico* — só quando
-  esta versão de fato a substitui.
+  esta versão de fato a substitui. A vigência da anterior passa a terminar na véspera do início desta.
+- **Versões antigas para o sinistro**: envie as condições gerais anteriores (ex.: "documentos anteriores"
+  no site da seguradora) como versões do mesmo documento, com as datas de vigência de cada uma, e aprove
+  como *Histórico*. Elas só aparecem quando o funcionário informa uma data de contratação daquela época.
 - **Rejeitar**: explique o motivo; a versão não será usada nas consultas.
 - **Reprocessar**: refaz a extração; a versão volta para revisão.
 - Documentos com **Falha crítica** não podem ser aprovados: envie um arquivo melhor.
 
 Só versões **aprovadas** são usadas nas consultas.
+
+**Páginas das seguradoras (atualizações automáticas)** — em Biblioteca › Páginas das seguradoras,
+cadastre a página do site da seguradora que lista as condições gerais (ex.: a página de documentos da
+Allianz, que tem as atuais e as anteriores). Na primeira leitura, os PDFs que já estão lá ficam
+guardados como referência e **nada é baixado**. Depois crie as **regras**: qual documento recebe os PDFs
+novos cujo texto do link ou nome do arquivo contém certas palavras (ex.: "condições gerais auto";
+na Porto, "essencial"). Toda segunda-feira às 6h o sistema lê as páginas:
+- PDF novo que bate com uma regra é **baixado e vira nova versão "aguardando revisão"**; a equipe
+  (administradores e gestores) recebe e-mail e a Biblioteca mostra um aviso. **Ele só entra nas
+  respostas depois que você revisar e aprovar.**
+- PDF novo sem regra aparece na lista "PDFs novos sem regra": baixe para um documento ou ignore.
+- PDFs já baixados são conferidos sem baixar de novo (o site informa se mudou).
+Para o sinistro, abra "Já estavam na página no cadastro" e baixe as versões antigas que interessam,
+informando as datas de vigência na aprovação.
 
 **6. Glossário** (Biblioteca › Glossário): ligue palavras do dia a dia aos termos das condições gerais
 (ex.: *enchente* → alagamento, inundação, danos por água). Isso ajuda a busca a encontrar os trechos certos.

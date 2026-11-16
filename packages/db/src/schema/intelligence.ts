@@ -48,6 +48,11 @@ export interface ConsultFilters {
   productId: string | null;
   mode: ConsultMode;
   includeHistorical: boolean;
+  /**
+   * Data da contratação/renovação da apólice (AAAA-MM-DD). Quando informada, cada documento é
+   * consultado só na versão vigente nessa data (inclusive versões já marcadas como histórico).
+   */
+  referenceDate?: string | null;
 }
 
 export const conversations = pgTable(

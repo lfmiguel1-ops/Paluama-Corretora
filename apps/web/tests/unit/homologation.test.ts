@@ -60,7 +60,7 @@ describe("perguntas da homologação", () => {
 describe("conferência automática", () => {
   const row = (over: Partial<QuestionRow> = {}): QuestionRow => ({
     line: 2, id: "1", question: "Cobre alagamento?", lineName: "Empresarial", insurerNames: [], mode: "todas",
-    expectedAnswer: "", mustContain: ["Alagamento"], expectedDocument: "condicoes gerais", expectedPage: 4, expectNoAnswer: false, ...over,
+    expectedAnswer: "", mustContain: ["Alagamento"], expectedDocument: "condicoes gerais", expectedPage: 4, expectNoAnswer: false, referenceDate: null, ...over,
   });
   const src = (over: Partial<EvaluatedSource> = {}): EvaluatedSource => ({
     label: "T1", insurerName: "Alfa", documentTitle: "Condições Gerais Alfa", versionLabel: "1.0",
@@ -89,5 +89,26 @@ describe("conferência automática", () => {
     const r = row({ expectNoAnswer: true, mustContain: [], expectedDocument: "", expectedPage: null });
     expect(passed(evaluate(r, { answered: false, text: "Não identificado", sources: [] }), r)).toBe(true);
     expect(passed(evaluate(r, { answered: true, text: "Sim, cobre", sources: [src()] }), r)).toBe(false);
+  });
+});
+
+describe("data da contratação", () => {
+  it("planilha aceita DD/MM/AAAA e AAAA-MM-DD e aponta data inválida", () => {
+    const h = "pergunta;ramo;data_contratacao";
+    const ok = parseQuestions(`${h}\nPergunta um aqui?;Auto;15/03/2025\nPergunta dois aqui?;Auto;2025-03-15\nPergunta três aqui?;Auto;`);
+    expect(ok.rows.map((r) => r.referenceDate)).toEqual(["2025-03-15", "2025-03-15", null]);
+    expect(parseQuestions(`${h}\nPergunta um aqui?;Auto;31/02/2025`).errors).toEqual(['Linha 2: data da contratação "31/02/2025" inválida (use DD/MM/AAAA).']);
+  });
+
+  it("sugere o início da vigência pelo texto do documento", async () => {
+    const { suggestValidityStart, dayBefore } = await import("@/lib/shared/validity-date");
+    expect(suggestValidityStart([{ pageNumber: 1, text: "PORTO SEGURO\nMANUAL DO SEGURADO\nVigência a partir de 15/11/2026\nOlá" }])).toMatchObject({ date: "2026-11-15", page: 1 });
+    expect(suggestValidityStart([{ pageNumber: 2, text: "Condições válidas. A partir de 1º de março de 2025 aplica-se" }])?.date).toBe("2025-03-01");
+    expect(suggestValidityStart([{ pageNumber: 1, text: "Vigente desde 03.04.2024" }])?.date).toBe("2024-04-03");
+    // A frase com "vigência" tem prioridade sobre outro "a partir de".
+    expect(suggestValidityStart([{ pageNumber: 1, text: "A partir de 01/01/2020 o telefone mudou." }, { pageNumber: 2, text: "Vigência: 10/08/2025" }])?.date).toBe("2025-08-10");
+    expect(suggestValidityStart([{ pageNumber: 1, text: "Vigência a partir de 31/02/2025" }])).toBeNull();
+    expect(suggestValidityStart([{ pageNumber: 1, text: "Sem datas aqui" }])).toBeNull();
+    expect(dayBefore("2026-03-01")).toBe("2026-02-28");
   });
 });

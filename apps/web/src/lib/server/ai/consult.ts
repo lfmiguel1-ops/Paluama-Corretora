@@ -32,6 +32,13 @@ export const consultInputSchema = z.object({
   productId: z.uuid().nullable().default(null),
   mode: z.enum(CONSULT_MODES).default("todas"),
   includeHistorical: z.boolean().default(false),
+  /** Data da contratação ou da última renovação da apólice (opcional). */
+  referenceDate: z
+    .union([z.iso.date({ error: "Data da contratação inválida." }), z.literal("")])
+    .nullable()
+    .default(null)
+    .transform((v) => v || null)
+    .refine((v) => !v || (v >= "1990-01-01" && v <= "2100-12-31"), "Data da contratação fora do intervalo aceito."),
 });
 export type ConsultInput = z.input<typeof consultInputSchema>;
 
@@ -152,6 +159,7 @@ export async function runConsult(
     productId: input.productId,
     mode: input.mode,
     includeHistorical: input.includeHistorical,
+    referenceDate: input.referenceDate,
   };
   const [conversation] = await db
     .insert(conversations)
@@ -195,6 +203,13 @@ export async function runConsult(
     invalidCitations: [],
     warnings: [...search.warnings],
   };
+  const dateLabel = input.referenceDate ? input.referenceDate.split("-").reverse().join("/") : null;
+  if (dateLabel) {
+    retrieval.warnings.unshift(`Pesquisa nas versões vigentes em ${dateLabel} (data da contratação/renovação informada).`);
+    if (search.insurersWithoutVersionOnDate.length) {
+      retrieval.warnings.push(`Sem versão vigente em ${dateLabel} na biblioteca: ${search.insurersWithoutVersionOnDate.join(", ")}. Essas seguradoras não foram analisadas.`);
+    }
+  }
 
   const finish = async (status: MessageStatus, text: string, sourceLabels: string[], model: string | null, error?: string) => {
     const [assistant] = await db
@@ -225,7 +240,13 @@ export async function runConsult(
   // 3a. Sem trechos: não gasta IA; informa claramente.
   if (search.chunks.length === 0) {
     const parts = ["Não identificado na documentação consultada: nenhum documento aprovado e aplicável trouxe trechos relacionados à pergunta."];
-    if (search.insurersInScope.length === 0) parts.push("Não há documentos aprovados para os filtros escolhidos (ramo, seguradoras ou produto).");
+    if (search.insurersInScope.length === 0) {
+      parts.push(
+        dateLabel
+          ? `Não há na biblioteca versão aprovada vigente em ${dateLabel} para os filtros escolhidos. Peça ao gestor documental a versão das condições gerais daquela época (com as datas de vigência preenchidas).`
+          : "Não há documentos aprovados para os filtros escolhidos (ramo, seguradoras ou produto).",
+      );
+    }
     if (search.insurersWithoutDocuments.length) parts.push(`Sem documentos aprovados: ${search.insurersWithoutDocuments.join(", ")}.`);
     parts.push("Tente reformular a pergunta, ampliar os filtros ou verificar se os documentos necessários foram enviados e aprovados.");
     await finish("sem_evidencia", parts.join("\n\n"), [], null);
@@ -250,6 +271,8 @@ export async function runConsult(
     lineName: line.name,
     mode: input.mode,
     insurersInScope: search.insurersInScope.map((s) => s.name),
+    referenceDate: dateLabel,
+    insurersWithoutVersionOnDate: search.insurersWithoutVersionOnDate,
     insurersWithoutChunks: search.insurersInScope.length > 1 ? search.insurersInScope.filter((s) => s.chunks === 0).map((s) => s.name) : [],
     insurersWithoutDocuments: search.insurersWithoutDocuments,
     relatedTerms: search.expansionTerms,

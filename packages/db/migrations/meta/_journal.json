@@ -50,6 +50,13 @@
       "when": 1794747799325,
       "tag": "0006_importacao_url",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794836259399,
+      "tag": "0007_acompanhamento_paginas",
+      "breakpoints": true
     }
   ]
 }

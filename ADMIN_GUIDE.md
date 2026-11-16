@@ -43,6 +43,20 @@ grave). Atenção especial a tabelas, valores em R$ e percentuais.
 
 Só versões **aprovadas** são usadas nas consultas.
 
+**Páginas das seguradoras (atualizações automáticas)** — em Biblioteca › Páginas das seguradoras,
+cadastre a página do site da seguradora que lista as condições gerais (ex.: a página de documentos da
+Allianz, que tem as atuais e as anteriores). Na primeira leitura, os PDFs que já estão lá ficam
+guardados como referência e **nada é baixado**. Depois crie as **regras**: qual documento recebe os PDFs
+novos cujo texto do link ou nome do arquivo contém certas palavras (ex.: "condições gerais auto";
+na Porto, "essencial"). Toda segunda-feira às 6h o sistema lê as páginas:
+- PDF novo que bate com uma regra é **baixado e vira nova versão "aguardando revisão"**; a equipe
+  (administradores e gestores) recebe e-mail e a Biblioteca mostra um aviso. **Ele só entra nas
+  respostas depois que você revisar e aprovar.**
+- PDF novo sem regra aparece na lista "PDFs novos sem regra": baixe para um documento ou ignore.
+- PDFs já baixados são conferidos sem baixar de novo (o site informa se mudou).
+Para o sinistro, abra "Já estavam na página no cadastro" e baixe as versões antigas que interessam,
+informando as datas de vigência na aprovação.
+
 **6. Glossário** (Biblioteca › Glossário): ligue palavras do dia a dia aos termos das condições gerais
 (ex.: *enchente* → alagamento, inundação, danos por água). Isso ajuda a busca a encontrar os trechos certos.
 Os termos relacionados **não** são tratados como equivalentes nas respostas.

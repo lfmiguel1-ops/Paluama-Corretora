@@ -68,6 +68,7 @@
 | Importação por URL (SSRF) | Só http/https nas portas 80/443, sem usuário/senha no endereço; o nome é resolvido e **todos** os IPs precisam ser públicos (bloqueia rede interna, localhost, 169.254.169.254 e faixas reservadas, inclusive IPv6 e IPs disfarçados); a conexão é feita no IP conferido (evita troca de DNS); cada redirecionamento é reconferido (máx. 3); limite de tamanho e de tempo | ✔ (43 testes) |
 | Conteúdo baixado | Tratado como arquivo não confiável: mesmo processamento, verificação de PDF e revisão humana de um upload | ✔ |
 | Monitoramento da origem | Só compara o hash; nunca substitui versões nem aprova nada sozinho | ✔ |
+| Páginas das seguradoras | Mesma proteção de endereço (SSRF) na página e em cada PDF; primeira leitura não baixa nada; PDFs novos viram versão "aguardando revisão" (nunca aprovados sozinhos); "mudou?" perguntado sem baixar (ETag/Last-Modified); aviso só para administradores e gestores | ✔ |
 | Configurações | Só administradores; validação de limites; senhas e chaves nunca aparecem na tela; alterações auditadas | ✔ |
 | Relatórios | Administradores e gestores; perguntas listadas sem o nome de quem perguntou | ✔ |
 | Retenção | Prazos configuráveis; auditoria guardada por pelo menos 1 ano | ✔ |

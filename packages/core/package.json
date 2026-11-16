@@ -11,7 +11,9 @@
     "./embeddings": "./src/embeddings.ts",
     "./safe-fetch": "./src/safe-fetch.ts",
     "./source-check": "./src/source-check.ts",
-    "./retention": "./src/retention.ts"
+    "./retention": "./src/retention.ts",
+    "./page-watch": "./src/page-watch.ts",
+    "./mailer": "./src/mailer.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -22,11 +24,13 @@
     "@types/node": "^22.20.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "@types/nodemailer": "^8.0.2"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "@paluama/db": "^0.1.0",
-    "pg-boss": "^12.38.2"
+    "pg-boss": "^12.38.2",
+    "nodemailer": "^10.5.0"
   }
 }

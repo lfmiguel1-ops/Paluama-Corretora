@@ -19,6 +19,7 @@ const { CHECK_SOURCES_QUEUE, enqueueProcessing, getBoss, PROCESS_DOCUMENT_QUEUE,
   "@paluama/core/queue"
 );
 const { checkAllSources } = await import("@paluama/core/source-check");
+const { checkAllPages } = await import("@paluama/core/page-watch");
 const { runRetention } = await import("@paluama/core/retention");
 const { processVersion } = await import("@paluama/core/processing");
 const { embedMissingChunks } = await import("@paluama/core/embeddings");
@@ -56,14 +57,17 @@ await boss.work<ProcessDocumentJob>(
 // Rotinas agendadas (horário de Brasília). Executam uma de cada vez, sem sobrepor.
 await boss.createQueue(CHECK_SOURCES_QUEUE, { policy: "singleton", retryLimit: 1, expireInSeconds: 3 * 60 * 60 });
 await boss.createQueue(RETENTION_QUEUE, { policy: "singleton", retryLimit: 1, expireInSeconds: 60 * 60 });
-// Segunda-feira, 6h: verifica se os PDFs mudaram nos sites das seguradoras (só avisa).
+// Segunda-feira, 6h: lê as páginas das seguradoras (baixa só PDFs novos, que ficam aguardando revisão)
+// e confere os PDFs monitorados individualmente (só avisa).
 await boss.schedule(CHECK_SOURCES_QUEUE, "0 6 * * 1", null, { tz: "America/Sao_Paulo" });
 // Todo dia, 3h30: apaga registros mais antigos que o prazo de guarda configurado.
 await boss.schedule(RETENTION_QUEUE, "30 3 * * *", null, { tz: "America/Sao_Paulo" });
 await boss.work(CHECK_SOURCES_QUEUE, async () => {
+  const pages = await checkAllPages();
+  console.log(`[worker] páginas das seguradoras: ${pages.pages} lida(s), ${pages.imported} versão(ões) nova(s) baixada(s), ${pages.errors} com erro`);
   const totals = await checkAllSources();
   console.log(`[worker] origens verificadas: ${totals.igual} sem alteração, ${totals.alterado} alterada(s), ${totals.erro} com erro`);
-  return totals;
+  return { pages, ...totals };
 });
 await boss.work(RETENTION_QUEUE, async () => {
   const removed = await runRetention();

@@ -82,6 +82,9 @@ export interface SafeFetchOptions {
   maxRedirects?: number;
   /** SOMENTE para testes automatizados: hosts locais liberados (ex.: servidor de teste em 127.0.0.1). */
   testAllowedHosts?: string[];
+  /** Pergunta "mudou?" sem baixar: se o site responder 304, `notModified` volta true e sem conteúdo. */
+  ifNoneMatch?: string | null;
+  ifModifiedSince?: string | null;
 }
 
 export interface SafeFetchResult {
@@ -89,6 +92,10 @@ export interface SafeFetchResult {
   redirects: string[];
   contentType: string;
   bytes: Uint8Array;
+  /** O site confirmou que o arquivo não mudou (HTTP 304). */
+  notModified: boolean;
+  etag: string | null;
+  lastModified: string | null;
 }
 
 /** Confere o formato do endereço (sem acessar a rede). */
@@ -137,8 +144,21 @@ async function resolvePublic(host: string, testAllowed: boolean): Promise<{ addr
   return { address: addresses[0].address, family: addresses[0].family as 4 | 6 };
 }
 
-function requestOnce(url: URL, pinned: { address: string; family: 4 | 6 }, opts: Required<Pick<SafeFetchOptions, "maxBytes" | "timeoutMs">>) {
-  return new Promise<{ status: number; location: string | null; contentType: string; bytes: Uint8Array }>((resolve, reject) => {
+type RequestOpts = Required<Pick<SafeFetchOptions, "maxBytes" | "timeoutMs">> & Pick<SafeFetchOptions, "ifNoneMatch" | "ifModifiedSince">;
+interface RawResponse {
+  status: number;
+  location: string | null;
+  contentType: string;
+  bytes: Uint8Array;
+  etag: string | null;
+  lastModified: string | null;
+}
+
+/** Valor seguro para cabeçalho (sem quebras de linha). */
+const headerValue = (v: string | null | undefined) => (v && !/[\r\n]/.test(v) && v.length < 300 ? v : undefined);
+
+function requestOnce(url: URL, pinned: { address: string; family: 4 | 6 }, opts: RequestOpts) {
+  return new Promise<RawResponse>((resolve, reject) => {
     const client = url.protocol === "https:" ? https : http;
     const req = client.request(
       {
@@ -158,14 +178,18 @@ function requestOnce(url: URL, pinned: { address: string; family: 4 | 6 }, opts:
         headers: {
           "User-Agent": "CentralInteligenciaSeguros/1.0 (importacao de documento publico)",
           Accept: "application/pdf, text/html;q=0.9, */*;q=0.1",
+          ...(headerValue(opts.ifNoneMatch) ? { "If-None-Match": headerValue(opts.ifNoneMatch) } : {}),
+          ...(headerValue(opts.ifModifiedSince) ? { "If-Modified-Since": headerValue(opts.ifModifiedSince) } : {}),
         },
         timeout: opts.timeoutMs,
       },
       (res) => {
         const status = res.statusCode ?? 0;
+        const etag = typeof res.headers.etag === "string" ? res.headers.etag : null;
+        const lastModified = typeof res.headers["last-modified"] === "string" ? res.headers["last-modified"] : null;
         if (status >= 300 && status < 400) {
           res.resume();
-          resolve({ status, location: res.headers.location ?? null, contentType: "", bytes: new Uint8Array() });
+          resolve({ status, location: res.headers.location ?? null, contentType: "", bytes: new Uint8Array(), etag, lastModified });
           return;
         }
         const declared = Number(res.headers["content-length"] ?? 0);
@@ -186,7 +210,7 @@ function requestOnce(url: URL, pinned: { address: string; family: 4 | 6 }, opts:
           chunks.push(chunk);
         });
         res.on("end", () =>
-          resolve({ status, location: null, contentType: String(res.headers["content-type"] ?? ""), bytes: new Uint8Array(Buffer.concat(chunks)) }),
+          resolve({ status, location: null, contentType: String(res.headers["content-type"] ?? ""), bytes: new Uint8Array(Buffer.concat(chunks)), etag, lastModified }),
         );
         res.on("error", reject);
       },
@@ -209,7 +233,14 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions): Prom
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new UrlRejectedError("O site demorou demais para responder.");
     const pinned = await resolvePublic(current.hostname, allowed.includes(current.hostname));
-    const response = await requestOnce(current, pinned, { maxBytes: options.maxBytes, timeoutMs: remaining });
+    const response = await requestOnce(current, pinned, {
+      maxBytes: options.maxBytes,
+      timeoutMs: remaining,
+      ifNoneMatch: options.ifNoneMatch,
+      ifModifiedSince: options.ifModifiedSince,
+    });
+    const meta = { finalUrl: current.toString(), redirects, etag: response.etag, lastModified: response.lastModified };
+    if (response.status === 304) return { ...meta, contentType: "", bytes: new Uint8Array(), notModified: true };
     if (response.status >= 300 && response.status < 400) {
       if (!response.location) throw new UrlRejectedError("O site respondeu com um redirecionamento inválido.");
       if (hop === maxRedirects) throw new UrlRejectedError("Redirecionamentos demais.");
@@ -220,7 +251,7 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions): Prom
     if (response.status !== 200) {
       throw new UrlRejectedError(`O site respondeu com erro (código ${response.status}). Confira se o endereço é público.`);
     }
-    return { finalUrl: current.toString(), redirects, contentType: response.contentType.toLowerCase(), bytes: response.bytes };
+    return { ...meta, contentType: response.contentType.toLowerCase(), bytes: response.bytes, notModified: false };
   }
   throw new UrlRejectedError("Redirecionamentos demais.");
 }
@@ -246,7 +277,7 @@ export function extractPdfLinks(html: string, baseUrl: string): Array<{ url: str
     if (!/\.pdf$/i.test(absolute.pathname) && !/\.pdf([?#]|$)/i.test(href)) continue;
     const text = m[3].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
     if (!out.has(absolute.toString())) out.set(absolute.toString(), text || absolute.pathname.split("/").pop() || "");
-    if (out.size >= 300) break;
+    if (out.size >= 1000) break;
   }
   return [...out.entries()].map(([url, text]) => ({ url, text }));
 }

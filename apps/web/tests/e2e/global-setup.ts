@@ -14,7 +14,7 @@ export default async function globalSetup() {
     insurance_modalities, insurance_products, documents, document_products, document_versions,
     document_pages, document_chunks, document_processing_jobs, document_approvals, glossary_terms,
     conversations, messages, message_sources, answer_feedback, ai_usage_logs, shared_answers,
-    email_delivery_logs, document_sources RESTART IDENTITY CASCADE`);
+    email_delivery_logs, document_sources, source_pages, source_page_rules, source_page_links RESTART IDENTITY CASCADE`);
   await client.end();
 
   const output = execFileSync(

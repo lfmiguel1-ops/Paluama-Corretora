@@ -31,6 +31,11 @@ export const AUDIT_LABELS: Record<string, string> = {
   "answer.share_revoke": "Desativou link interno de resposta",
   "answer.email": "Enviou resposta por e-mail",
   "document.source_check": "Verificou alteração na origem de documento",
+  "document.page_create": "Cadastrou página de seguradora para acompanhamento",
+  "document.page_update": "Alterou página de seguradora acompanhada",
+  "document.page_rule": "Alterou regra de página de seguradora",
+  "document.page_check": "Verificou página de seguradora",
+  "document.page_import": "Importou PDF de página de seguradora",
   "settings.update": "Alterou configurações",
   "settings.test_email": "Enviou e-mail de teste",
 };

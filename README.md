@@ -14,7 +14,8 @@ aprovados e sempre com a fonte (documento, versão e página).
 |---|---|---|
 | [USER_GUIDE.md](USER_GUIDE.md) | Funcionários | Como entrar, trocar e recuperar a senha |
 | [ADMIN_GUIDE.md](ADMIN_GUIDE.md) | Administradores | Cadastrar, importar, suspender usuários; auditoria |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Responsável pelo servidor | Instalação passo a passo, backup, atualização |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Responsável pelo servidor | Instalação passo a passo, servidor de teste, backup, atualização |
+| [homologacao/LEIA-ME.md](homologacao/LEIA-ME.md) | Quem testa o sistema | Planilha de perguntas reais, como rodar e ler o relatório de homologação |
 | [SECURITY.md](SECURITY.md) | Todos | Como a plataforma protege acessos e dados |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Equipe técnica | Como o sistema é organizado |
 | [DATABASE.md](DATABASE.md) | Equipe técnica | Tabelas e relacionamentos |

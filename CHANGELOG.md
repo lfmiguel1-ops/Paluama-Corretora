@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## [0.7.0] — Etapa 7: Homologação (em andamento)
+
+### Adicionado
+- **Ferramenta de homologação** (`npm run homologacao` / `docker compose run --rm homologacao`): lê a
+  planilha de perguntas reais (CSV do Excel), roda cada pergunta no sistema — com IA, com outro modelo
+  (`--modelo`) ou sem IA (`--sem-ia`, sem custo) — e gera `relatorio.html` e `resultado.csv` com
+  conferência automática (situação, termos-chave, documento e página), tempo e custo, e colunas para a
+  avaliação humana. Teto mensal de gasto continua valendo.
+- Planilha-modelo e guia em `homologacao/`; roteiro do servidor de teste no `DEPLOYMENT.md`.
+- Testes: 12 novos (planilha, conferência, execução com e sem IA, relatório sem injeção de HTML).
+
 ## [0.6.0] — Etapa 6: Administração — 2026-11-15
 
 ### Adicionado

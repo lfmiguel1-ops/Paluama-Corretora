@@ -131,6 +131,8 @@ export async function runConsult(
   rawInput: ConsultInput,
   emit: (event: ConsultEvent) => void,
   signal?: AbortSignal,
+  /** Só para a ferramenta de homologação (linha de comando). O teto mensal de gasto continua valendo. */
+  evaluation?: { answerModel?: string; ignoreDailyLimit?: boolean },
 ): Promise<void> {
   const parsed = consultInputSchema.safeParse(rawInput);
   if (!parsed.success) throw new ConsultError(parsed.error.issues[0]?.message ?? "Dados inválidos.");
@@ -140,8 +142,9 @@ export async function runConsult(
   if (!line) throw new ConsultError("Ramo não encontrado.");
 
   const settings = await getAiSettings();
+  if (evaluation?.answerModel) settings.answerModel = evaluation.answerModel;
   const aiOn = isAiConfigured();
-  if (aiOn) await checkLimits(user.id, settings.dailyQueriesPerUser, settings.monthlyBudgetUsd);
+  if (aiOn) await checkLimits(user.id, evaluation?.ignoreDailyLimit ? Number.MAX_SAFE_INTEGER : settings.dailyQueriesPerUser, settings.monthlyBudgetUsd);
 
   const filters: ConsultFilters = {
     lineId: input.lineId,

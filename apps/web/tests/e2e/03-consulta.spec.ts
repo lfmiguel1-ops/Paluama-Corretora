@@ -28,6 +28,23 @@ test("consulta encontra trechos aprovados e mostra fontes com página", async ({
   await expect(page.getByRole("alert").filter({ hasText: "Escreva a pergunta" })).toBeVisible();
 });
 
+test("pesquisa pela data da contratação usa a versão vigente naquela data", async ({ page }) => {
+  await login(page, ADMIN_EMAIL, ADMIN_PASSWORD_FINAL);
+  await page.getByLabel("Pergunta").fill("Quais são os riscos excluídos?");
+  await page.getByLabel(/Data da contratação ou renovação/).fill("2025-06-10");
+  // Com data, a opção de misturar versões históricas some.
+  await expect(page.getByText("Incluir versões históricas")).toHaveCount(0);
+  await page.getByRole("button", { name: "Pesquisar" }).click();
+  await expect(page.getByText("Pesquisa nas versões vigentes em 10/06/2025")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("CLÁUSULA 5 – RISCOS EXCLUÍDOS").first()).toBeVisible();
+  await shot(page, "21-consulta-por-data");
+
+  // Antes do início da vigência (01/01/2025), não há versão: o sistema avisa e não responde com outra.
+  await page.getByLabel(/Data da contratação ou renovação/).fill("2024-03-01");
+  await page.getByRole("button", { name: "Pesquisar" }).click();
+  await expect(page.getByText(/Não há na biblioteca versão aprovada vigente em 01\/03\/2024/)).toBeVisible({ timeout: 60_000 });
+});
+
 test("chamada de outro site à consulta é recusada", async ({ page }) => {
   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD_FINAL);
   const res = await page.request.post("/api/consultas", {

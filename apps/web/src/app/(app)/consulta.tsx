@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { AnswerActions } from "@/components/answer/answer-actions";
 import { Answer, SourceList } from "@/components/answer/answer-view";
-import { Alert, Button, Field, Select } from "@/components/ui";
+import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import type { ConsultOptions } from "@/lib/server/ai/options";
 import type { ConsultEvent, SourceView } from "@/lib/server/ai/consult";
 import { saveFeedbackAction } from "./consulta-actions";
@@ -81,6 +81,7 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
   const [productId, setProductId] = useState("");
   const [mode, setMode] = useState<Mode>("todas");
   const [includeHistorical, setIncludeHistorical] = useState(false);
+  const [referenceDate, setReferenceDate] = useState("");
   const [question, setQuestion] = useState("");
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -117,7 +118,7 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
       const response = await fetch("/api/consultas", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question, lineId, insurerIds, productId: productId || null, mode, includeHistorical }),
+        body: JSON.stringify({ question, lineId, insurerIds, productId: productId || null, mode, includeHistorical: referenceDate ? false : includeHistorical, referenceDate: referenceDate || null }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -222,10 +223,19 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) (e.currentTarget.form as HTMLFormElement).requestSubmit(); }}
           />
         </Field>
-        <label className="flex items-center gap-2 text-xs text-muted">
-          <input type="checkbox" checked={includeHistorical} onChange={(e) => setIncludeHistorical(e.target.checked)} className="size-4" />
-          Incluir versões históricas (antigas) na pesquisa
-        </label>
+        <Field
+          label="Data da contratação ou renovação da apólice (opcional)"
+          htmlFor="data-contratacao"
+          hint="Preencha para consultar as condições gerais vigentes naquela data (ex.: sinistro de apólice antiga). Em branco = versões atuais."
+        >
+          <Input id="data-contratacao" type="date" value={referenceDate} min="1990-01-01" max="2100-12-31" onChange={(e) => setReferenceDate(e.target.value)} className="max-w-48" />
+        </Field>
+        {referenceDate ? null : (
+          <label className="flex items-center gap-2 text-xs text-muted">
+            <input type="checkbox" checked={includeHistorical} onChange={(e) => setIncludeHistorical(e.target.checked)} className="size-4" />
+            Incluir versões históricas (antigas) na pesquisa
+          </label>
+        )}
         {error ? <Alert tone="error">{error}</Alert> : null}
         <div className="flex gap-2">
           <Button type="submit" disabled={running}>{running ? "Pesquisando…" : "Pesquisar"}</Button>

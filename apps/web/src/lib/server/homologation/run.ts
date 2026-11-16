@@ -85,7 +85,7 @@ export async function runHomologation(rows: QuestionRow[], opts: HomologationOpt
       try {
         await runConsult(
           opts.user,
-          { question: row.question, lineId, insurerIds: insurerIds as string[], mode: row.mode },
+          { question: row.question, lineId, insurerIds: insurerIds as string[], mode: row.mode, referenceDate: row.referenceDate },
           (e) => events.push(e),
           undefined,
           { answerModel: opts.answerModel, ignoreDailyLimit: true },
@@ -115,7 +115,7 @@ export async function runHomologation(rows: QuestionRow[], opts: HomologationOpt
       }
     } else {
       const started = Date.now();
-      const filters: ConsultFilters = { lineId, insurerIds: insurerIds as string[], productId: null, mode: row.mode, includeHistorical: false };
+      const filters: ConsultFilters = { lineId, insurerIds: insurerIds as string[], productId: null, mode: row.mode, includeHistorical: false, referenceDate: row.referenceDate };
       const search = await hybridSearch({ question: row.question, filters, maxChunks: settings.maxChunks });
       const sources: EvaluatedSource[] = search.chunks.slice(0, TRECHOS_SEM_IA).map((c, i) => ({
         label: `T${i + 1}`,

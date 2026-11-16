@@ -36,6 +36,10 @@ Use o botão **Sair** no canto superior direito, principalmente em computadores 
    - *Uma seguradora*: marque a seguradora;
    - *Esclarecer uma cláusula*: para entender uma condição específica.
 3. Escreva a pergunta em linguagem natural e clique em **Pesquisar** (ou Ctrl+Enter).
+4. **Sinistro ou apólice antiga?** Preencha a **data da contratação ou da última renovação da apólice**.
+   O sistema usa as condições gerais que estavam vigentes naquela data (mesmo que já tenham mudado) e
+   avisa no topo da resposta. Se a biblioteca não tiver a versão daquela época, ele avisa e não responde
+   com outra versão. Em branco, vale a versão atual.
 
 ### Como ler a resposta
 

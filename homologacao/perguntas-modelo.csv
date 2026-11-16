@@ -1,4 +1,4 @@
-﻿numero;pergunta;ramo;seguradoras;modo;resposta_esperada;deve_conter;documento_esperado;pagina_esperada;sem_resposta
-1;EXEMPLO — apague esta linha: O seguro empresarial da Seguradora X cobre alagamento?;Empresarial;Seguradora X;uma;Sim, como cobertura adicional, se contratada (cláusula 3.2).;alagamento / cobertura adicional;Condições Gerais Empresarial;12;
-2;EXEMPLO — apague esta linha: Qual seguradora tem menor carência para doenças preexistentes?;Saúde;Seguradora X / Seguradora Y;comparar;X: 24 meses (cláusula 8.1). Y: 24 meses com cobertura parcial temporária.;carência / preexistentes;;;
-3;EXEMPLO — apague esta linha: O seguro residencial cobre ataque de animais selvagens?;Residencial;;todas;Não há previsão nos documentos.;;;;sim
+﻿numero;pergunta;ramo;seguradoras;modo;resposta_esperada;deve_conter;documento_esperado;pagina_esperada;sem_resposta;data_contratacao
+1;EXEMPLO — apague esta linha: O seguro empresarial da Seguradora X cobre alagamento?;Empresarial;Seguradora X;uma;Sim, como cobertura adicional, se contratada (cláusula 3.2).;alagamento / cobertura adicional;Condições Gerais Empresarial;12;;
+2;EXEMPLO — apague esta linha: (sinistro de apólice contratada em 15/03/2025) Qual seguradora tem menor carência para doenças preexistentes?;Saúde;Seguradora X / Seguradora Y;comparar;X: 24 meses (cláusula 8.1). Y: 24 meses com cobertura parcial temporária.;carência / preexistentes;;;;15/03/2025
+3;EXEMPLO — apague esta linha: O seguro residencial cobre ataque de animais selvagens?;Residencial;;todas;Não há previsão nos documentos.;;;;sim;

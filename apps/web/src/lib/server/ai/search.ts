@@ -41,6 +41,10 @@ export interface SearchResult {
 }
 
 const RRF_K = 60;
+/** Máximo de trechos numa pesquisa em todas as seguradoras (controla o custo por pergunta). */
+const MAX_CHUNKS_ALL_INSURERS = 60;
+/** Mínimo de trechos de cada seguradora quando a pergunta envolve várias. */
+const MIN_PER_INSURER = 3;
 const PER_QUERY = 24;
 
 export function normalize(text: string): string {
@@ -171,6 +175,17 @@ export interface SearchOptions {
   maxChunks?: number;
 }
 
+/**
+ * Quantos trechos no total e por seguradora. Com várias seguradoras, TODAS entram, cada uma com pelo
+ * menos MIN_PER_INSURER trechos (ou 2, se forem muitas), até MAX_CHUNKS_ALL_INSURERS no total.
+ */
+export function chunkBudget(insurerCount: number, maxChunks: number, split: boolean) {
+  if (!split) return { limit: maxChunks, perInsurer: maxChunks, tight: false };
+  const limit = Math.min(MAX_CHUNKS_ALL_INSURERS, Math.max(maxChunks, insurerCount * MIN_PER_INSURER));
+  const perInsurer = Math.max(2, Math.floor(limit / insurerCount));
+  return { limit, perInsurer, tight: insurerCount * perInsurer > limit };
+}
+
 export async function hybridSearch({ question, filters, extraTerms = [], maxChunks = 18 }: SearchOptions): Promise<SearchResult> {
   const warnings: string[] = [];
   const glossary = await glossaryExpansion(question);
@@ -191,13 +206,14 @@ export async function hybridSearch({ question, filters, extraTerms = [], maxChun
     ? (await getDb().select({ name: insurers.name }).from(insurers).where(inArray(insurers.id, missing))).map((r) => r.name)
     : [];
 
-  // Comparação (ou "todas as seguradoras"): cota por seguradora, para nenhuma ficar de fora.
+  // Comparação (ou "todas as seguradoras"): busca separada em CADA seguradora, com cota mínima,
+  // para nenhuma ficar de fora nem ser dada como "não localizada" por falta de espaço.
   const splitByInsurer = scope.length > 1 && filters.mode !== "uma" && filters.mode !== "clausula";
-  const groups: Array<string | null> = splitByInsurer ? scope.slice(0, 10).map((s) => s.id) : [null];
-  if (splitByInsurer && scope.length > 10) {
-    warnings.push(`Há ${scope.length} seguradoras com documentos neste ramo; a comparação considerou as 10 primeiras em ordem alfabética. Selecione as seguradoras para focar.`);
+  const groups: Array<string | null> = splitByInsurer ? scope.map((s) => s.id) : [null];
+  const { limit, perInsurer: perGroup, tight } = chunkBudget(groups.length, maxChunks, splitByInsurer);
+  if (tight) {
+    warnings.push(`Há ${scope.length} seguradoras com documentos neste ramo; algumas tiveram poucos trechos analisados. Para uma resposta mais completa, selecione as seguradoras de interesse.`);
   }
-  const perGroup = splitByInsurer ? Math.max(3, Math.floor(maxChunks / groups.length)) : maxChunks;
 
   const selected: Array<{ id: string; score: number }> = [];
   for (const group of groups) {
@@ -217,7 +233,7 @@ export async function hybridSearch({ question, filters, extraTerms = [], maxChun
   const perInsurer = new Map<string, number>();
   const chunks: RetrievedChunk[] = [];
   for (const c of ranked) {
-    if (chunks.length >= maxChunks) break;
+    if (chunks.length >= limit) break;
     if ((perVersion.get(c.versionId) ?? 0) >= 6) continue;
     if (splitByInsurer && (perInsurer.get(c.insurerId) ?? 0) >= perGroup) continue;
     chunks.push(c);

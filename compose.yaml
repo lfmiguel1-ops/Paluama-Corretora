@@ -115,7 +115,7 @@ services:
     restart: unless-stopped
     profiles: [caddy]
     environment:
-      APP_DOMAIN: ${APP_DOMAIN:-inteligencia.paluama.com.br}
+      APP_DOMAIN: ${APP_DOMAIN:-sistema.paluama.com.br}
     ports:
       - "80:80"
       - "443:443"

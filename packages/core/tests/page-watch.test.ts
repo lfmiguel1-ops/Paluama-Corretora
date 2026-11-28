@@ -28,7 +28,7 @@ const mails: CoreMail[] = [];
 
 beforeAll(async () => {
   process.env.SAFE_FETCH_TEST_HOSTS = "127.0.0.1";
-  process.env.APP_URL = "https://homologacao.paluama.com.br";
+  process.env.APP_URL = "https://sistema.paluama.com.br";
   await rm(storageRoot(), { recursive: true, force: true });
   server = http.createServer((req, res) => {
     const url = req.url ?? "/";
@@ -122,7 +122,7 @@ describe("acompanhamento das páginas das seguradoras", () => {
     expect(mails[0].text).toContain("CG Auto: Condições Gerais Auto - 10/2026");
     expect(mails[0].text).toContain("ainda NÃO estão nas respostas");
     expect(mails[0].text).toContain("Formulário de Reembolso");
-    expect(mails[0].text).toContain(`https://homologacao.paluama.com.br/biblioteca/fontes/${pageId}`);
+    expect(mails[0].text).toContain(`https://sistema.paluama.com.br/biblioteca/fontes/${pageId}`);
   });
 
   it("nas leituras seguintes pergunta 'mudou?' sem baixar; se o arquivo mudar no mesmo endereço, cria nova versão", async () => {

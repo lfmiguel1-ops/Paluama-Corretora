@@ -53,7 +53,7 @@ if existe ufw; then ufw status 2>/dev/null || echo "ufw: sem permissão (rode co
 if existe firewall-cmd; then firewall-cmd --state 2>/dev/null; fi
 
 secao "DNS do subdomínio"
-if existe getent; then getent hosts inteligencia.paluama.com.br || echo "inteligencia.paluama.com.br ainda não aponta para nenhum IP"; fi
+if existe getent; then getent hosts sistema.paluama.com.br || echo "sistema.paluama.com.br ainda não aponta para nenhum IP"; fi
 echo "IP público deste servidor:"
 (existe curl && curl -s --max-time 5 https://api.ipify.org) || echo "(não foi possível descobrir)"
 echo

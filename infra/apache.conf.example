@@ -1,0 +1,29 @@
+# Exemplo para servidores que JÁ usam Apache (ex.: junto do WordPress/PHP).
+# NÃO altera o site existente: é um site NOVO (outro domínio) que só repassa para o sistema em Docker.
+#
+# 1. Ative os módulos (uma vez):  sudo a2enmod proxy proxy_http headers ssl rewrite
+# 2. Copie para /etc/apache2/sites-available/sistema.paluama.com.br.conf e ative:
+#      sudo a2ensite sistema.paluama.com.br && sudo apachectl configtest && sudo systemctl reload apache2
+# 3. Certificado:  sudo certbot --apache -d sistema.paluama.com.br
+#    (o certbot cria a parte "*:443" com os caminhos do certificado a partir deste arquivo)
+# A aplicação fica publicada só em 127.0.0.1:3000 (ver compose.yaml e DEPLOYMENT.md).
+<VirtualHost *:80>
+    ServerName sistema.paluama.com.br
+
+    # PDFs de até 100 MB (MAX_UPLOAD_MB) + folga.
+    LimitRequestBody 125829120
+
+    ProxyPreserveHost On
+    # O sistema usa o PRIMEIRO IP de X-Forwarded-For (limite de login, auditoria). Por isso o cabeçalho
+    # é SUBSTITUÍDO pelo IP real da conexão; o padrão do Apache (acrescentar) deixaria o cliente forjá-lo.
+    ProxyAddHeaders Off
+    RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"
+    RequestHeader set X-Forwarded-Proto "https"
+
+    # As respostas da IA chegam aos poucos: sem acumular (flushpackets) e com tempo maior.
+    ProxyTimeout 300
+    ProxyPass        / http://127.0.0.1:3000/ flushpackets=on
+    ProxyPassReverse / http://127.0.0.1:3000/
+
+    # Depois do certbot, todo acesso por http é redirecionado para https.
+</VirtualHost>

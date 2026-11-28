@@ -22,7 +22,10 @@ export interface CurrentUser {
  * `cache` garante uma única consulta por requisição.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  // Lê o pedido ANTES de qualquer configuração: assim a compilação sabe que a página é dinâmica e não
+  // tenta gerá-la de antemão (na montagem da imagem Docker não existe .env).
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const record = await getDb().query.users.findFirst({ where: eq(users.id, session.user.id) });
   if (!record || record.status !== "ativo" || !isRole(record.role)) return null;

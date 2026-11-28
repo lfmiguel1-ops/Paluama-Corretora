@@ -13,6 +13,12 @@
   ficam listados para o gestor; "mudou?" perguntado sem baixar (ETag/Last-Modified); e-mail para
   administradores e gestores. O gestor também pode baixar versões antigas da página (sinistro).
   Leitor de páginas aceita até 1.000 links (a página da Allianz tem 308).
+- **Montagem Docker testada de ponta a ponta** (as 3 imagens + `compose.yaml`): banco, migrações,
+  site e worker saudáveis; convite → senha → catálogo → PDF → processamento → aprovação → consulta;
+  OCR em português e ferramenta de homologação dentro dos contêineres.
+  Corrigido o que o teste revelou: `package-lock.json` fora de sincronia (`npm ci` falhava), compilação
+  sem `.env` (a sessão passou a ler o pedido antes da configuração) e `npm run admin:create` que
+  perdia os parâmetros `--nome`/`--email`.
 - Aprovação sugere o **início de vigência** lido no próprio PDF; ao marcar a anterior como histórico, a
   vigência dela termina na véspera.
 - A pesquisa em várias seguradoras considera **todas** as do ramo (antes: as 10 primeiras), com pelo menos
@@ -148,7 +154,6 @@
 | Item | Depende de |
 |---|---|
 | Teste de envio real de e-mail (convites e respostas; hoje testado com servidor SMTP de teste). Enquanto isso, o painel mostra o link do convite para entrega manual | Dados do SMTP corporativo (ainda não disponíveis) |
-| Construção e teste da imagem Docker num ambiente com Docker ativo | Servidor ou máquina com Docker (o ambiente de desenvolvimento atual não tem o serviço Docker) |
 | CSP com *nonce* (remover `'unsafe-inline'`) | Etapa 7 |
 | Ver a importação por URL funcionando com os sites reais das seguradoras | Etapa 7, com endereços reais |
 | Testar o OCR com PDFs reais das seguradoras (hoje com amostras fictícias) | Amostra de 10 a 20 PDFs reais |

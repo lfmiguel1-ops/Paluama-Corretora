@@ -6,7 +6,7 @@
 2. Clique em **Definir minha senha** (o convite vale 72 horas).
 3. Crie uma senha com pelo menos **12 caracteres, com letras e números**.
    Dica: uma frase é mais segura e fácil de lembrar, ex.: `café da manhã às 7 horas`.
-4. Entre em **https://inteligencia.paluama.com.br** com seu e-mail corporativo e a senha.
+4. Entre em **https://sistema.paluama.com.br** com seu e-mail corporativo e a senha.
 
 Convite expirado? Peça um novo ao administrador.
 

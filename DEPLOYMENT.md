@@ -20,7 +20,7 @@ Antes da produção, o sistema é instalado num **servidor de teste** (pode ser 
 produção futura) para conferir tudo com documentos e perguntas reais. O passo a passo é o mesmo
 deste guia, com estas diferenças:
 
-1. **Endereço separado**, ex.: `homologacao.paluama.com.br` (registro A no DNS), com HTTPS. O site
+1. **Endereço separado**: `sistema.paluama.com.br` (registro A no DNS), com HTTPS. O site
    institucional (WordPress) não é alterado: se ele estiver no mesmo servidor, use o Caso B do passo 4.
 2. **Só 2 a 4 pessoas** cadastradas (quem vai testar). Nada de dados de clientes.
 3. **Teto de gasto baixo** na IA: em Administração › Configurações (ex.: US$ 30 por mês) e também no
@@ -34,6 +34,11 @@ Ao fim da homologação, decide-se com a diretoria: aproveitar o servidor de tes
 
 ## 1. Requisitos
 
+> **Banco de dados:** o sistema usa **PostgreSQL 16 com pgvector**, que já vem dentro do Docker
+> (serviço `db`). Um MySQL/PHP existente no servidor (ex.: do WordPress) **não é usado nem alterado**:
+> os dois convivem, cada um isolado. MySQL não serve para o sistema (busca por significado, busca em
+> português e fila de tarefas dependem do PostgreSQL).
+
 | Recurso | Mínimo | Recomendado |
 |---|---|---|
 | Sistema | Ubuntu Server 22.04/24.04 ou Debian 12 | Ubuntu Server 24.04 LTS |
@@ -44,7 +49,7 @@ Ao fim da homologação, decide-se com a diretoria: aproveitar o servidor de tes
 
 ## 2. DNS
 
-Crie um registro **A** `inteligencia.paluama.com.br` apontando para o IP público do servidor.
+Crie um registro **A** `sistema.paluama.com.br` apontando para o IP público do servidor.
 
 ## 3. Obter o código e configurar
 
@@ -83,7 +88,8 @@ docker compose --profile caddy up -d --build
 ```
 
 **Caso B — servidor já tem Nginx/Apache (ex.: WordPress):** não use o Caddy. Suba só a aplicação
-e configure o Nginx existente com `infra/nginx.conf.example` + certificado via certbot.
+e crie um **site novo** (outro domínio) no servidor web existente, sem mexer no site institucional:
+Nginx → `infra/nginx.conf.example`; Apache → `infra/apache.conf.example`. Certificado via certbot.
 
 ```bash
 docker compose up -d --build
@@ -104,7 +110,7 @@ Os demais usuários são cadastrados pelo painel **Administração › Usuários
 
 ```bash
 docker compose ps
-curl -s https://inteligencia.paluama.com.br/api/auth/ok
+curl -s https://sistema.paluama.com.br/api/auth/ok
 ```
 
 O segundo comando deve responder `{"ok":true}`. O serviço `worker` (processamento de PDFs) deve

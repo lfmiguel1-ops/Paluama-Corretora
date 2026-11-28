@@ -10,7 +10,7 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatória"),
   /** Segredo usado para assinar os cookies de sessão. Mínimo 32 caracteres. */
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET precisa ter ao menos 32 caracteres"),
-  /** Endereço público da aplicação, ex.: https://inteligencia.paluama.com.br */
+  /** Endereço público da aplicação, ex.: https://sistema.paluama.com.br */
   APP_URL: z.url(),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().optional(),

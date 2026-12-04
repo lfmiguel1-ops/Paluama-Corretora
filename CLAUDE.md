@@ -50,6 +50,8 @@ implementar → testar → apresentar resultados → registrar pendências → a
 | Data da contratação | `ConsultFilters.referenceDate`: `versionsOnDate()` em `search.ts` escolhe, por documento, a versão aprovada com `valid_from ≤ data ≤ valid_until` (inclusive histórico). Sem versão na data → aviso, nunca outra versão. Regra 15 do prompt. Aprovação sugere `valid_from` (`lib/shared/validity-date.ts`) e fecha `valid_until` da anterior |
 | Páginas das seguradoras | `packages/core/src/page-watch.ts` (usado pelo worker e pelo site): vigia a PÁGINA (as seguradoras publicam cada atualização com outro nome). 1ª leitura = referência, sem download; PDF novo + regra (`source_page_rules.link_filter`) → `createVersionFromBytes` → aguardando revisão; e-mail via `core/mailer.ts`. Telas em `/biblioteca/fontes` |
 | Homologação | `apps/web/src/lib/server/homologation/` + `scripts/homologacao.mts`; serviço `homologacao` (perfil `ferramentas`) no `compose.yaml`. Usa o mesmo `runConsult` da tela (opção `evaluation` só troca o modelo e ignora o limite diário; o teto mensal vale). Planilhas e resultados reais ficam fora do Git (`homologacao/*`) |
+| Operação | `infra/scripts/backup.sh` (não executa o `.env`: lê variáveis com `lib-env.sh`; PDFs copiados de dentro do worker; `BACKUP_COPY_CMD`), `restaurar-teste.sh` (banco + PDFs), `verificar-saude.sh` (cron). Worker `/saude` = 503 com fila parada > 3 h ou disco > 90% (`packages/core/src/health.ts`, e-mail aos administradores 1x/dia) |
+| Quarentena | `versionForDownload` só entrega PDF com `processing_status = processado` (nem gestor abre arquivo não verificado) |
 | Skills do projeto | Instaladas em `.claude/skills/` (Next/React, pgvector, Postgres, Docker Compose, Better Auth) |
 
 ## Padrões de código

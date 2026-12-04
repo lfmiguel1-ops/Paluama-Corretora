@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   aiUsageLogs,
@@ -17,7 +17,7 @@ import {
 import { AI_DISCLAIMER, type AnswerSourceView } from "@/lib/shared/answer-format";
 import { writeAudit } from "../audit";
 import { validateCitations } from "./citations";
-import { getLlm, type QueryAnalysis } from "./llm";
+import { AnswerInterruptedError, getLlm, type QueryAnalysis } from "./llm";
 import { buildUserMessage, citationLabel, SYSTEM_PROMPT } from "./prompt";
 import { hybridSearch, normalize, type RetrievedChunk } from "./search";
 import { estimateCostUsd, getAiSettings, isAiConfigured, type UsageRecord } from "./settings";
@@ -61,6 +61,9 @@ export type ConsultEvent =
 
 export { AI_DISCLAIMER };
 
+/** Estimativa de custo de uma consulta quando ainda não há histórico (análise + resposta). */
+const DEFAULT_ESTIMATED_COST_USD = 0.1;
+
 async function checkLimits(userId: string, dailyLimit: number, monthlyBudgetUsd: number) {
   const db = getDb();
   const startOfDay = new Date();
@@ -69,7 +72,7 @@ async function checkLimits(userId: string, dailyLimit: number, monthlyBudgetUsd:
   const [today] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(aiUsageLogs)
-    .where(and(eq(aiUsageLogs.userId, userId), eq(aiUsageLogs.operation, "resposta"), gte(aiUsageLogs.createdAt, startOfDay)));
+    .where(and(eq(aiUsageLogs.userId, userId), eq(aiUsageLogs.operation, "resposta"), ne(aiUsageLogs.status, "erro"), gte(aiUsageLogs.createdAt, startOfDay)));
   if ((today?.n ?? 0) >= dailyLimit) {
     throw new ConsultError(`Você atingiu o limite de ${dailyLimit} consultas com IA por dia. O limite é renovado amanhã.`);
   }
@@ -77,7 +80,14 @@ async function checkLimits(userId: string, dailyLimit: number, monthlyBudgetUsd:
     .select({ total: sql<string>`coalesce(sum(cost_usd), 0)::text` })
     .from(aiUsageLogs)
     .where(gte(aiUsageLogs.createdAt, startOfMonth));
-  if (Number(month?.total ?? 0) >= monthlyBudgetUsd) {
+  // Reserva o custo da própria consulta (média das últimas respostas): não começa uma consulta que já
+  // passaria do teto. Consultas simultâneas ainda podem passar alguns centavos; o limite de gasto
+  // configurado no Claude Console é a trava final.
+  const [recent] = await db
+    .select({ avg: sql<string | null>`avg(cost_usd)::text` })
+    .from(sql`(select cost_usd from ai_usage_logs where operation = 'resposta' and status = 'ok' order by created_at desc limit 20) r`);
+  const estimate = recent?.avg != null ? Number(recent.avg) : DEFAULT_ESTIMATED_COST_USD;
+  if (Number(month?.total ?? 0) + estimate > monthlyBudgetUsd) {
     throw new ConsultError("O limite mensal de uso da IA foi atingido. Avise o administrador da plataforma.");
   }
 }
@@ -209,6 +219,10 @@ export async function runConsult(
     if (search.insurersWithoutVersionOnDate.length) {
       retrieval.warnings.push(`Sem versão vigente em ${dateLabel} na biblioteca: ${search.insurersWithoutVersionOnDate.join(", ")}. Essas seguradoras não foram analisadas.`);
     }
+    const unconfirmed = [...new Set(search.chunks.filter((c) => c.validityStatus === "nao_confirmada").map((c) => `${c.insurerName} — ${c.documentTitle} (${c.versionLabel})`))];
+    if (unconfirmed.length) {
+      retrieval.warnings.push(`Vigência não confirmada pelo gestor (o período informado inclui ${dateLabel}): ${unconfirmed.join("; ")}. Confira a data no documento.`);
+    }
   }
 
   const finish = async (status: MessageStatus, text: string, sourceLabels: string[], model: string | null, error?: string) => {
@@ -288,6 +302,9 @@ export async function runConsult(
     );
   } catch (error) {
     console.error("[consulta] falha na resposta da IA", error);
+    if (error instanceof AnswerInterruptedError && error.usage) {
+      await logUsage(user.id, null, "resposta", error.usage, "erro").catch((e) => console.error("[consulta] falha ao registrar consumo", e));
+    }
     await finish("erro", "Não foi possível gerar a resposta agora. Tente novamente em alguns instantes.", [], settings.answerModel, String((error as Error)?.message ?? error).slice(0, 500));
     return;
   }

@@ -23,6 +23,8 @@ const { checkAllPages } = await import("@paluama/core/page-watch");
 const { runRetention } = await import("@paluama/core/retention");
 const { processVersion } = await import("@paluama/core/processing");
 const { embedMissingChunks } = await import("@paluama/core/embeddings");
+const { alertIfUnhealthy, checkHealth } = await import("@paluama/core/health");
+type HealthReport = import("@paluama/core/health").HealthReport;
 type ProcessDocumentJob = import("@paluama/core/queue").ProcessDocumentJob;
 
 const concurrency = Math.max(1, Number(process.env.WORKER_CONCURRENCY ?? 1));
@@ -98,26 +100,37 @@ async function sweep() {
   if (stuck.length) console.log(`[worker] ${stuck.length} versão(ões) recolocada(s) na fila`);
   const embedded = await embedMissingChunks(undefined, 500);
   if (embedded) console.log(`[worker] ${embedded} trecho(s) pendente(s) indexado(s) por significado`);
+  health = await checkHealth();
+  lastSweepAt = Date.now();
+  if (!health.ok) {
+    console.error("[worker] PROBLEMA:", health.problems.join(" | "));
+    await alertIfUnhealthy(health);
+  }
 }
+let health: HealthReport | null = null;
+let lastSweepAt = 0;
 await sweep();
 const sweepTimer = setInterval(() => sweep().catch((e) => console.error("[worker] varredura", e)), 10 * 60 * 1000);
 
-// Verificação de saúde para o Docker: GET /saude → 200.
-const health = http.createServer((req, res) => {
+// Verificação de saúde para o Docker: GET /saude → 200 se a fila anda e há disco; 503 se não
+// (o Docker mostra o worker como "unhealthy"). A varredura a cada 10 min atualiza o diagnóstico.
+const healthServer = http.createServer((req, res) => {
   if (req.url === "/saude") {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, processed, lastJobAt }));
+    const sweepLate = Date.now() - lastSweepAt > 30 * 60 * 1000;
+    const problems = [...(health?.problems ?? []), ...(sweepLate ? ["A varredura periódica não roda há mais de 30 minutos."] : [])];
+    res.writeHead(problems.length ? 503 : 200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: problems.length === 0, problems, processed, lastJobAt }));
     return;
   }
   res.writeHead(404).end();
 });
 const port = Number(process.env.WORKER_HEALTH_PORT ?? 3001);
-health.listen(port, "127.0.0.1", () => console.log(`[worker] pronto (concorrência ${concurrency}, saúde em :${port}/saude)`));
+healthServer.listen(port, "127.0.0.1", () => console.log(`[worker] pronto (concorrência ${concurrency}, saúde em :${port}/saude)`));
 
 async function shutdown(signal: string) {
   console.log(`[worker] encerrando (${signal})…`);
   clearInterval(sweepTimer);
-  health.close();
+  healthServer.close();
   await stopBoss();
   await getPool().end();
   process.exit(0);

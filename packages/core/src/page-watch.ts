@@ -10,7 +10,7 @@
  *  4. PDFs já importados são conferidos com "mudou?" (ETag/Last-Modified), sem baixar o arquivo.
  * Nada é aprovado, substituído ou marcado como histórico sozinho.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   auditLogs,
   documents,
@@ -159,7 +159,10 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
   const db = getDb();
   const page = await db.query.sourcePages.findFirst({ where: eq(sourcePages.id, pageId) });
   if (!page) throw new Error("Página não encontrada.");
-  const baseline = page.lastCheckedAt === null;
+  // Primeira leitura BEM-SUCEDIDA = referência. Não basta "já tentou ler": se a primeira tentativa
+  // falhou (site fora do ar), a próxima ainda é a referência, senão os PDFs antigos seriam baixados como novos.
+  const [{ n: knownCount }] = await db.select({ n: sql<number>`count(*)::int` }).from(sourcePageLinks).where(eq(sourcePageLinks.pageId, pageId));
+  const baseline = knownCount === 0;
   const result: PageCheckResult = { status: "ok", baseline, totalLinks: 0, imported: [], unmatched: [], changed: 0, failures: [] };
 
   let links: Array<{ url: string; text: string }>;
@@ -213,13 +216,14 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
   }
   if (seen.length) await db.update(sourcePageLinks).set({ lastSeenAt: now }).where(inArray(sourcePageLinks.id, seen));
 
-  // PDFs já importados: o arquivo no mesmo endereço mudou? Pergunta sem baixar (quando o site permite).
+  // PDFs já importados: o arquivo no mesmo endereço mudou? Pergunta sem baixar quando o site informa
+  // ETag/Last-Modified; quando não informa, baixa e compara o código de integridade (sha256).
   const imported = await db
     .select()
     .from(sourcePageLinks)
     .where(and(eq(sourcePageLinks.pageId, pageId), eq(sourcePageLinks.status, "importado")));
   for (const link of imported) {
-    if (!link.documentId || (!link.etag && !link.lastModified)) continue;
+    if (!link.documentId) continue;
     if (result.imported.some((i) => i.url === link.url)) continue;
     try {
       const file = await downloadPdf(link.url, { etag: link.etag, lastModified: link.lastModified });

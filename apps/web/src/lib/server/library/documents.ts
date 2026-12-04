@@ -408,6 +408,8 @@ export async function approveVersion(versionId: string, input: ApproveInput, act
   const data = parseOrThrow(approveSchema, input);
   checkDates(data);
   const version = await loadVersion(versionId);
+  // Confere também a combinação com as datas já salvas (ex.: só o fim informado agora, início salvo antes).
+  checkDates({ validFrom: data.validFrom ?? version.validFrom, validUntil: data.validUntil ?? version.validUntil });
   if (version.processingStatus !== "processado") {
     throw new LibraryError("Só é possível aprovar depois que o processamento terminar sem erros.");
   }
@@ -553,11 +555,26 @@ export async function updateValidity(versionId: string, input: z.input<typeof va
   });
 }
 
-/** Quem pode abrir o PDF: gestores/administradores sempre; funcionários só versões aprovadas. */
-export async function versionForDownload(versionId: string, role: string) {
+/**
+ * Quem pode abrir o PDF: funcionários só versões aprovadas; gestores/administradores qualquer versão
+ * JÁ VERIFICADA pelo worker (qpdf: integridade, senha, conteúdo ativo). Enquanto a verificação não
+ * termina, ou se ela falhou, o arquivo fica em quarentena: não é entregue a ninguém.
+ */
+export async function versionForDownload(
+  versionId: string,
+  role: string,
+): Promise<{ version: typeof documentVersions.$inferSelect } | { blocked: string } | null> {
   const version = await getDb().query.documentVersions.findFirst({ where: eq(documentVersions.id, versionId) });
   if (!version) return null;
-  if (can(role, "documents.manage")) return version;
-  if (can(role, "search.use") && version.approvalStatus === "aprovado") return version;
+  if (can(role, "documents.manage")) {
+    if (version.processingStatus === "processado") return { version };
+    return {
+      blocked:
+        version.processingStatus === "erro"
+          ? "Por segurança, este arquivo não é aberto: ele não passou na verificação automática. Veja o motivo na página da versão."
+          : "Por segurança, o arquivo só pode ser aberto depois da verificação automática. Aguarde o processamento terminar.",
+    };
+  }
+  if (can(role, "search.use") && version.approvalStatus === "aprovado" && version.processingStatus === "processado") return { version };
   return null;
 }

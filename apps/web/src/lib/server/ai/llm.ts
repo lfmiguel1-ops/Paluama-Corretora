@@ -31,6 +31,17 @@ export interface AnswerResult {
   usage: UsageRecord;
 }
 
+/** A resposta falhou no meio; traz o consumo já feito (quando conhecido) para ser registrado no custo. */
+export class AnswerInterruptedError extends Error {
+  constructor(
+    readonly original: unknown,
+    readonly usage: UsageRecord | null,
+  ) {
+    super(String((original as Error)?.message ?? original));
+    this.name = "AnswerInterruptedError";
+  }
+}
+
 export interface LlmGateway {
   analyze(question: string, context: { lineName: string; model: string }): Promise<{ analysis: QueryAnalysis; usage: UsageRecord }>;
   answer(request: AnswerRequest, onText: (delta: string) => void, signal?: AbortSignal): Promise<AnswerResult>;
@@ -84,10 +95,17 @@ class AnthropicGateway implements LlmGateway {
       },
       { signal },
     );
-    for await (const event of stream) {
-      if (event.type === "content_block_delta" && event.delta.type === "text_delta") onText(event.delta.text);
+    let message;
+    try {
+      for await (const event of stream) {
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") onText(event.delta.text);
+      }
+      message = await stream.finalMessage();
+    } catch (error) {
+      // Mesmo interrompida, a chamada pode ter consumido tokens: devolve o consumo parcial para o registro de custo.
+      const partial = stream.currentMessage;
+      throw new AnswerInterruptedError(error, partial ? usageOf(partial.model, partial.usage, started) : null);
     }
-    const message = await stream.finalMessage();
     const text = message.content
       .map((block) => (block.type === "text" ? block.text : ""))
       .join("");

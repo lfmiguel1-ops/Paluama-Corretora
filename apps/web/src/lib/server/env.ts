@@ -16,6 +16,8 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().int().positive().optional(),
   /** "true" para TLS direto (porta 465); caso contrário usa STARTTLS quando disponível. */
   SMTP_SECURE: z.enum(["true", "false"]).optional(),
+  /** Na porta 587 (SMTP_SECURE=false), exige a criptografia STARTTLS (padrão). "false" só para servidor interno sem TLS. */
+  SMTP_REQUIRE_TLS: z.enum(["true", "false"]).optional(),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().default("Central de Inteligência Paluama <nao-responder@paluama.com.br>"),

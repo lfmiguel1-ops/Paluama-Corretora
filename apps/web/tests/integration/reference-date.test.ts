@@ -108,6 +108,49 @@ describe("pesquisa pela data da contratação", () => {
     expect(end.warnings[0]).toBe("Pesquisa nas versões vigentes em 10/06/2025 (data da contratação/renovação informada).");
   });
 
+  it("vigência não confirmada pelo gestor não é apresentada como vigente, e o funcionário é avisado", async () => {
+    const admin = await seedAdmin();
+    const lineId = await saveLine({ name: "Auto" }, admin);
+    const insurerId = await saveInsurer({ name: "Seguradora Ômega" }, admin);
+    const { versionId } = await createDocumentWithFile(
+      { insurerId, lineId, documentType: "condicoes_gerais", title: "CG Auto" },
+      { versionLabel: "1.0" },
+      await fixtureFile("digital.pdf"),
+      admin,
+    );
+    await processVersion(versionId);
+    await embedMissingChunks(versionId);
+    await approveVersion(versionId, { validityStatus: "nao_confirmada", validFrom: "2025-01-01" }, admin);
+    const calls: AnswerRequest[] = [];
+    setLlmForTests({
+      analyze: async (_q, ctx) => ({ analysis: { seguradorasMencionadas: [], termosTecnicos: [], pedeComparacao: false }, usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, durationMs: 1, model: ctx.model } }),
+      answer: async (req) => {
+        calls.push(req);
+        return { text: "Há cobertura [T1].", stopReason: "end_turn", usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, durationMs: 1, model: req.model } };
+      },
+    });
+    const events: ConsultEvent[] = [];
+    await runConsult(admin, { question: "Cobre alagamento?", lineId, referenceDate: "2025-06-10" }, (e) => events.push(e));
+    expect(calls[0].user).not.toContain('vigencia="Vigente em');
+    expect(calls[0].user).toContain("NÃO foi confirmada pelo gestor");
+    const end = events.find((e) => e.type === "fim") as Extract<ConsultEvent, { type: "fim" }>;
+    expect(end.warnings.join(" ")).toContain("Vigência não confirmada pelo gestor (o período informado inclui 10/06/2025): Seguradora Ômega — CG Auto (1.0)");
+  });
+
+  it("aprovação recusa fim de vigência anterior ao início já salvo", async () => {
+    const admin = await seedAdmin();
+    const lineId = await saveLine({ name: "Auto" }, admin);
+    const insurerId = await saveInsurer({ name: "Seguradora Ômega" }, admin);
+    const { versionId } = await createDocumentWithFile(
+      { insurerId, lineId, documentType: "condicoes_gerais", title: "CG Auto" },
+      { versionLabel: "1.0", validFrom: "2026-01-01" },
+      await fixtureFile("digital.pdf"),
+      admin,
+    );
+    await processVersion(versionId);
+    await expect(approveVersion(versionId, { validityStatus: "vigente", validUntil: "2025-12-31" }, admin)).rejects.toThrow("O início da vigência deve ser anterior ao fim.");
+  });
+
   it("versões sem data de início não entram na pesquisa por data, com aviso", async () => {
     const admin = await seedAdmin();
     const lineId = await saveLine({ name: "Auto" }, admin);

@@ -114,6 +114,8 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
     setResult(null);
     setStreamText("");
     setStatus("Iniciando…");
+    // Só a mensagem final ("fim") traz a resposta conferida (referências validadas e avisos).
+    let finished = false;
     try {
       const response = await fetch("/api/consultas", {
         method: "POST",
@@ -142,15 +144,27 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
             setStatus(null);
             setStreamText((t) => t + ev.delta);
           } else if (ev.type === "fim") {
+            finished = true;
             setResult({ messageId: ev.messageId, status: ev.status, text: ev.text, sources: ev.sources, warnings: ev.warnings, insurersWithoutDocuments: ev.insurersWithoutDocuments });
-          } else if (ev.type === "erro") setError(ev.message);
+          } else if (ev.type === "erro") {
+            finished = true;
+            setError(ev.message);
+          }
         }
       }
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
     } finally {
-      setRunning(false);
-      setStatus(null);
+      // Se outra pergunta já começou, esta não mexe mais na tela.
+      if (abortRef.current === controller) {
+        if (!finished) {
+          // Conexão caiu no meio: o texto parcial NÃO foi conferido e é descartado.
+          setStreamText("");
+          setError((cur) => cur ?? "A resposta foi interrompida antes de ser conferida e foi descartada. Faça a pergunta novamente.");
+        }
+        setRunning(false);
+        setStatus(null);
+      }
     }
   }
 
@@ -259,6 +273,9 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
         {status ? <p className="animate-pulse text-sm text-muted">{status}</p> : null}
         {result?.insurersWithoutDocuments.length ? (
           <Alert tone="warning">Sem documentos aprovados para análise: {result.insurersWithoutDocuments.join(", ")}. A comparação não as inclui.</Alert>
+        ) : null}
+        {!result && streamText ? (
+          <p className="text-xs font-medium text-amber-800">Resposta em elaboração: as referências são conferidas ao final.</p>
         ) : null}
         {(result?.text ?? streamText) ? <Answer text={result?.text ?? streamText} /> : null}
         {result?.warnings.map((w) => <Alert key={w} tone="warning">{w}</Alert>)}

@@ -32,6 +32,8 @@ export async function sendCoreMail(mail: CoreMail): Promise<boolean> {
     host,
     port: Number(process.env.SMTP_PORT ?? 587),
     secure: process.env.SMTP_SECURE === "true",
+    // Exige criptografia (STARTTLS) na porta 587; "false" só para servidor interno sem TLS.
+    requireTLS: process.env.SMTP_SECURE !== "true" && process.env.SMTP_REQUIRE_TLS !== "false",
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
   });
   await transporter.sendMail({ from: process.env.MAIL_FROM ?? "Central de Inteligência Paluama <nao-responder@paluama.com.br>", ...mail });

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { aiUsageLogs, getDb, messages, messageSources, systemSettings } from "@paluama/db";
 import { runConsult, ConsultError, type ConsultEvent } from "@/lib/server/ai/consult";
-import { setLlmForTests, type AnswerRequest, type LlmGateway } from "@/lib/server/ai/llm";
+import { AnswerInterruptedError, setLlmForTests, type AnswerRequest, type LlmGateway } from "@/lib/server/ai/llm";
 import { seedAdmin } from "../helpers";
 import { seedLibrary } from "../library-fixtures";
 
@@ -136,5 +136,32 @@ describe("consulta com IA", () => {
     await expect(consult(admin.id, { question: "Cobre alagamento?", lineId: lib.lineId })).rejects.toBeInstanceOf(ConsultError);
     const saved = await getDb().select().from(messages).where(eq(messages.role, "assistant"));
     expect(saved).toHaveLength(1);
+  });
+
+  it("teto mensal: não começa a consulta que já passaria do teto (reserva o custo estimado)", async () => {
+    const admin = await seedAdmin();
+    const lib = await seedLibrary(admin);
+    // Gasto do mês: US$ 9,95. Teto: US$ 10. Sem histórico, a estimativa de uma consulta é US$ 0,10.
+    await getDb().insert(systemSettings).values({ key: "ai", value: { monthlyBudgetUsd: 10 } });
+    await getDb().insert(aiUsageLogs).values({ userId: admin.id, operation: "analise_pergunta", model: "claude-haiku-5-5", inputTokens: 1, outputTokens: 1, costUsd: "9.95", durationMs: 1, status: "ok" });
+    setLlmForTests(fakeLlm(() => "Ver [T1].").gateway);
+    await expect(consult(admin.id, { question: "Cobre alagamento?", lineId: lib.lineId })).rejects.toThrow("limite mensal");
+  });
+
+  it("resposta interrompida no meio: registra o consumo parcial no custo, sem contar no limite diário", async () => {
+    const admin = await seedAdmin();
+    const lib = await seedLibrary(admin);
+    const { gateway } = fakeLlm(() => "");
+    gateway.answer = async (req, onText) => {
+      onText("Texto parcial");
+      throw new AnswerInterruptedError(new Error("conexão caiu"), { inputTokens: 5000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0, durationMs: 1, model: req.model });
+    };
+    setLlmForTests(gateway);
+    const { end } = await consult(admin.id, { question: "Cobre alagamento?", lineId: lib.lineId });
+    expect(end.status).toBe("erro");
+    expect(end.text).not.toContain("Texto parcial");
+    const logs = await getDb().select().from(aiUsageLogs).where(eq(aiUsageLogs.operation, "resposta"));
+    expect(logs).toMatchObject([{ status: "erro", inputTokens: 5000, outputTokens: 100 }]);
+    expect(Number(logs[0].costUsd)).toBeGreaterThan(0);
   });
 });

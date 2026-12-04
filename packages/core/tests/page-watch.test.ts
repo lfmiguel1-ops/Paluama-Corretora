@@ -16,7 +16,7 @@ import { storageRoot } from "../src/storage";
  * Imita o comportamento observado na Porto e na Allianz: cada atualização é um PDF com outro nome.
  */
 const fixture = (name: string) => readFileSync(path.join(import.meta.dirname, "fixtures", name));
-const files: Record<string, { body: Buffer; etag: string }> = {};
+const files: Record<string, { body: Buffer; etag: string | null }> = {};
 let pageLinks: Array<{ href: string; text: string }> = [];
 let pageStatus = 200;
 const downloads: Record<string, number> = {};
@@ -39,12 +39,15 @@ beforeAll(async () => {
     }
     const file = files[url];
     if (!file) return res.writeHead(404).end();
-    if (req.headers["if-none-match"] === file.etag) {
+    if (file.etag && req.headers["if-none-match"] === file.etag) {
       notModified[url] = (notModified[url] ?? 0) + 1;
       return res.writeHead(304, { etag: file.etag }).end();
     }
     downloads[url] = (downloads[url] ?? 0) + 1;
-    return res.writeHead(200, { "content-type": "application/pdf", etag: file.etag, "last-modified": "Tue, 10 Nov 2026 14:14:33 GMT" }).end(file.body);
+    const headers: Record<string, string> = { "content-type": "application/pdf" };
+    // Sem etag = site que não informa se o arquivo mudou (nem ETag nem Last-Modified).
+    if (file.etag) Object.assign(headers, { etag: file.etag, "last-modified": "Tue, 10 Nov 2026 14:14:33 GMT" });
+    return res.writeHead(200, headers).end(file.body);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -138,6 +141,35 @@ describe("acompanhamento das páginas das seguradoras", () => {
     expect(mails).toHaveLength(0);
 
     files["/cg/Auto_Outubro26.pdf"] = { body: fixture("digital.pdf"), etag: '"v-out-2"' };
+    const changed = await checkPage(pageId);
+    expect(changed.changed).toBe(1);
+    expect(await getDb().select().from(documentVersions).where(eq(documentVersions.documentId, documentId))).toHaveLength(2);
+  });
+
+  it("se a primeira leitura falhar, a seguinte ainda é a referência (não baixa os PDFs antigos como novos)", async () => {
+    pageStatus = 500;
+    expect((await checkPage(pageId)).status).toBe("erro");
+    pageStatus = 200;
+    const r = await checkPage(pageId);
+    expect(r).toMatchObject({ status: "ok", baseline: true, imported: [] });
+    expect(downloads).toEqual({});
+    expect(await getDb().select().from(documentVersions)).toHaveLength(0);
+    expect(mails).toHaveLength(0);
+  });
+
+  it("site que não informa se o arquivo mudou: baixa e compara o conteúdo; só cria versão se mudou", async () => {
+    files["/cg/Auto_Outubro26.pdf"] = { body: fixture("digitalizado.pdf"), etag: null };
+    await checkPage(pageId);
+    pageLinks.unshift({ href: "/cg/Auto_Outubro26.pdf", text: "Condições Gerais Auto - 10/2026" });
+    await checkPage(pageId);
+    expect(downloads["/cg/Auto_Outubro26.pdf"]).toBe(1);
+
+    const same = await checkPage(pageId);
+    expect(same.changed).toBe(0);
+    expect(downloads["/cg/Auto_Outubro26.pdf"]).toBe(2);
+    expect(await getDb().select().from(documentVersions).where(eq(documentVersions.documentId, documentId))).toHaveLength(1);
+
+    files["/cg/Auto_Outubro26.pdf"] = { body: fixture("digital.pdf"), etag: null };
     const changed = await checkPage(pageId);
     expect(changed.changed).toBe(1);
     expect(await getDb().select().from(documentVersions).where(eq(documentVersions.documentId, documentId))).toHaveLength(2);

@@ -19,6 +19,8 @@ function getTransporter(): Transporter {
       host: e.SMTP_HOST,
       port: e.SMTP_PORT ?? 587,
       secure: e.SMTP_SECURE === "true",
+      // Sem isso, se o servidor de e-mail não oferecer criptografia, a senha e os links iriam abertos.
+      requireTLS: e.SMTP_SECURE !== "true" && e.SMTP_REQUIRE_TLS !== "false",
       auth: e.SMTP_USER ? { user: e.SMTP_USER, pass: e.SMTP_PASSWORD } : undefined,
     });
   }

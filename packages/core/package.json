@@ -13,7 +13,8 @@
     "./source-check": "./src/source-check.ts",
     "./retention": "./src/retention.ts",
     "./page-watch": "./src/page-watch.ts",
-    "./mailer": "./src/mailer.ts"
+    "./mailer": "./src/mailer.ts",
+    "./health": "./src/health.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

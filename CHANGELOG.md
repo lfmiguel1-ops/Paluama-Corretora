@@ -32,6 +32,28 @@
 - Planilha-modelo e guia em `homologacao/`; roteiro do servidor de teste no `DEPLOYMENT.md`.
 - Testes: 12 novos (planilha, conferência, execução com e sem IA, relatório sem injeção de HTML).
 
+### Corrigido (revisão externa do código, antes da produção)
+- **Backup**: falhava ao ler o `.env` (o `MAIL_FROM` com espaços e `< >` quebrava o script) e podia
+  não ter permissão na pasta dos PDFs. Agora lê só as variáveis necessárias, copia os PDFs de dentro do
+  contêiner, confere o arquivo gerado, aceita cópia automática para outro local (`BACKUP_COPY_CMD`) e
+  registra o último backup bem-sucedido. Testado no Docker (o script antigo falhava com o `.env` real).
+- **Teste de restauração** confere também os PDFs: cada arquivo íntegro e nenhum citado no banco faltando.
+- **Monitoramento**: worker fica `unhealthy` quando a fila para (documento parado há mais de 3 h) ou
+  o disco dos PDFs passa de 90%, e avisa os administradores por e-mail (até 1 vez por dia).
+  Novo `infra/scripts/verificar-saude.sh` para o cron/monitoramento da TI.
+- **Páginas das seguradoras**: se a primeira leitura falhasse, a seguinte baixava todos os PDFs antigos
+  como novos; agora a referência é a primeira leitura bem-sucedida. Sites que não informam se o
+  arquivo mudou (sem ETag/Last-Modified) passam a ser conferidos baixando e comparando o conteúdo.
+- **Data da contratação**: versão com vigência "não confirmada" deixou de ser apresentada à IA como
+  vigente; o funcionário recebe aviso. A aprovação confere as datas junto com as já salvas.
+- **Quarentena de PDFs**: arquivo ainda não verificado pelo worker (ou reprovado na verificação) não é
+  entregue a ninguém, nem a gestores.
+- **Resposta interrompida**: se a conexão cair no meio, o texto parcial (ainda não conferido) é
+  descartado com aviso; durante a geração aparece "as referências são conferidas ao final".
+- **Custo da IA**: a consulta não começa se o custo estimado passar do teto mensal; o consumo de
+  respostas interrompidas passa a ser registrado (sem contar no limite diário do funcionário).
+- **E-mail**: criptografia (STARTTLS) passa a ser exigida na porta 587 (`SMTP_REQUIRE_TLS`, padrão `true`).
+
 ## [0.6.0] — Etapa 6: Administração — 2026-11-15
 
 ### Adicionado

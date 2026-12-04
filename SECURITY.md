@@ -35,6 +35,7 @@
 | Duplicados | SHA-256 único: o mesmo arquivo nunca entra duas vezes | ✔ |
 | Armazenamento | Pasta privada fora da área pública, nome = hash, gravação atômica, proteção contra caminhos fora da pasta | ✔ |
 | Acesso aos PDFs | Só por rota autenticada; funcionário só abre versão aprovada; sem cache; anônimo recebe 401 | ✔ |
+| Quarentena | Arquivo ainda não verificado pelo worker, ou reprovado na verificação, não é entregue a ninguém (nem a gestores) | ✔ |
 | Ferramentas externas | Executadas sem shell, com argumentos separados e limite de tempo | ✔ |
 | Aprovação | Somente gestor documental/administrador; falha crítica não pode ser aprovada; nada vira "histórico" sozinho | ✔ |
 | Auditoria | Envio, aprovação, rejeição, reprocessamento, vigência e catálogo | ✔ |
@@ -58,6 +59,7 @@
 |---|---|---|
 | Histórico pessoal | Cada funcionário só vê as próprias consultas | ✔ |
 | Link interno | Exige login e perfil autorizado; nunca é público; quem criou pode desativar | ✔ |
+| Envio criptografado | Na porta 587 a criptografia (STARTTLS) é exigida; sem ela o e-mail não sai (`SMTP_REQUIRE_TLS`) | ✔ |
 | E-mail | Só o autor da consulta envia; confirmação antes do envio; até 5 destinatários; 30 envios/dia; envio registrado | ✔ |
 | Conteúdo do e-mail | HTML vindo da resposta é neutralizado; leva fontes e o aviso de que foi gerado por IA | ✔ |
 

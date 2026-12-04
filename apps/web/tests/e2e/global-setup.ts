@@ -38,6 +38,8 @@ export function e2eEnv() {
     SMTP_HOST: "127.0.0.1",
     SMTP_PORT: "2525",
     SMTP_SECURE: "false",
+    // Servidor de e-mail falso dos testes, sem criptografia (em produção a criptografia é exigida).
+    SMTP_REQUIRE_TLS: "false",
     STORAGE_DIR: path.join(os.tmpdir(), "paluama-e2e-armazenamento"),
     WORKER_HEALTH_PORT: "3101",
     // Os testes fazem muitos logins seguidos da mesma máquina.

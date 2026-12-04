@@ -167,8 +167,16 @@ describe("revisão, aprovação e vigência", () => {
     const employee = await createActiveUser(d.admin, { role: "funcionario" });
     await expect(approveVersion(d.versionId, { validityStatus: "vigente" }, { id: employee.id, role: "funcionario" })).rejects.toThrow(/permissão/);
     expect(await versionForDownload(d.versionId, "funcionario")).toBeNull();
-    expect(await versionForDownload(d.versionId, "gestor_documental")).not.toBeNull();
+    expect(await versionForDownload(d.versionId, "gestor_documental")).toMatchObject({ version: { id: d.versionId } });
     await approveVersion(d.versionId, { validityStatus: "vigente" }, { id: manager.id, role: "gestor_documental" });
-    expect(await versionForDownload(d.versionId, "funcionario")).not.toBeNull();
+    expect(await versionForDownload(d.versionId, "funcionario")).toMatchObject({ version: { id: d.versionId } });
+  });
+
+  it("quarentena: PDF ainda não verificado (ou reprovado na verificação) não é entregue nem ao gestor", async () => {
+    const d = await processedDocument();
+    await getDb().update(documentVersions).set({ processingStatus: "recebido" }).where(eq(documentVersions.id, d.versionId));
+    expect(await versionForDownload(d.versionId, "gestor_documental")).toEqual({ blocked: expect.stringContaining("depois da verificação automática") });
+    await getDb().update(documentVersions).set({ processingStatus: "erro" }).where(eq(documentVersions.id, d.versionId));
+    expect(await versionForDownload(d.versionId, "administrador")).toEqual({ blocked: expect.stringContaining("não passou na verificação") });
   });
 });

@@ -122,21 +122,40 @@ aparecer como `healthy` no `docker compose ps`.
 bash infra/scripts/backup.sh
 ```
 
-Agende o backup diário (`crontab -e`):
+Agende o backup diário e a verificação de saúde de hora em hora (`crontab -e` de um usuário que
+possa rodar `docker compose`):
 
 ```
+MAILTO=ti@paluama.com.br
 0 2 * * * cd /opt/paluama-inteligencia && bash infra/scripts/backup.sh >> backups/backup.log 2>&1
+15 * * * * cd /opt/paluama-inteligencia && bash infra/scripts/verificar-saude.sh
 ```
 
-O backup inclui o banco e a pasta `storage` (PDFs originais).
+O backup inclui o banco e a pasta `storage` (PDFs originais). A cópia dos PDFs é feita de dentro do
+contêiner do worker, então funciona mesmo que o usuário do cron não tenha acesso à pasta `storage`.
+O script não executa o `.env` (só lê `POSTGRES_USER` e `POSTGRES_DB`), então valores com espaços,
+como `MAIL_FROM`, não o atrapalham.
+
+`verificar-saude.sh` não imprime nada quando está tudo bem. Com problema (serviço parado ou
+`unhealthy`, fila de processamento parada, último backup com mais de 26 h, disco acima de 90%),
+imprime a lista e termina com código 1: o cron envia por e-mail (se o servidor tiver envio de e-mail
+local e `MAILTO`) e ferramentas de monitoramento podem usar o código de saída. O worker também avisa
+os administradores por e-mail (até 1 vez por dia) quando a fila para ou o disco dos PDFs passa de 90%.
 
 **Copie a pasta `backups/` para outro local** (outro servidor ou armazenamento externo aprovado).
-Um backup que fica só no mesmo disco não protege contra perda do servidor.
+Um backup que fica só no mesmo disco não protege contra perda do servidor. Para automatizar, defina no
+cron o comando de cópia, rodado ao fim de cada backup bem-sucedido. Exemplo com `rsync`:
 
-Teste a restauração (não afeta o banco em uso) pelo menos uma vez por mês:
+```
+0 2 * * * cd /opt/paluama-inteligencia && BACKUP_COPY_CMD='rsync -a backups/ backup@outro-servidor:/backups/paluama/' bash infra/scripts/backup.sh >> backups/backup.log 2>&1
+```
+
+Teste a restauração (não afeta o banco em uso nem os PDFs) pelo menos uma vez por mês, informando o
+banco **e** os PDFs do mesmo backup. O teste confere que cada PDF está íntegro e que nenhum PDF citado
+no banco está faltando:
 
 ```bash
-bash infra/scripts/restaurar-teste.sh backups/banco_AAAA-MM-DD_HHMMSS.dump
+bash infra/scripts/restaurar-teste.sh backups/banco_AAAA-MM-DD_HHMMSS.dump backups/arquivos_AAAA-MM-DD_HHMMSS.tar.gz
 ```
 
 ## 8. Atualizar para uma nova versão

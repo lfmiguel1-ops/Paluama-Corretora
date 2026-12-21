@@ -57,7 +57,14 @@ export default async function SourcePageDetail({ params, searchParams }: { param
           title={`Disponíveis para baixar (${pending.length})`}
           description="Vêm marcadas só as versões atuais de cada produto. Confira o ramo e o produto de cada linha; versões anteriores (até 5 anos) podem ser marcadas à mão. Depois de baixados e lidos, os PDFs sem ressalvas são aprovados em seu nome; os demais ficam aguardando revisão."
         >
-          {unclassified ? (
+          {lines.length === 0 ? (
+            <div className="mb-3">
+              <Alert tone="warning">
+                Nenhum ramo cadastrado ainda, por isso a coluna Ramo está vazia. Cadastre os ramos em{" "}
+                <Link href="/biblioteca/catalogo?aba=ramos" className="underline">Catálogo › Ramos e modalidades</Link>: os PDFs desta lista recebem o ramo automaticamente.
+              </Alert>
+            </div>
+          ) : unclassified ? (
             <div className="mb-3">
               <Alert tone="warning">
                 {unclassified} PDF(s) sem ramo identificado: escolha o ramo na linha. Se o ramo não existir, cadastre-o (com as palavras que o identificam) em{" "}

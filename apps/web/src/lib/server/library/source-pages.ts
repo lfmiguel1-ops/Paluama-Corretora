@@ -5,17 +5,17 @@ import { documents, documentVersions, getDb, insuranceLines, insurers, sourcePag
 import { approveLinks, CatalogError, checkPage, suggestedLinkIds, type LinkSelection, type PageCheckResult } from "@paluama/core/page-watch";
 import { testHostsFromEnv, UrlRejectedError, validatePublicUrl } from "@paluama/core/safe-fetch";
 import { writeAudit } from "../audit";
+import { insurerByName } from "./catalog";
 import { assertCan, LibraryError, parseOrThrow, type LibraryActor } from "./common";
 
 /**
- * Páginas de condições gerais das seguradoras. O coordenador cadastra só a seguradora e o endereço;
+ * Páginas de condições gerais das seguradoras. O coordenador informa só o nome da seguradora e o endereço;
  * o sistema monta a lista de disponibilidade (ramo, produto e data de cada PDF, sem baixar) e o
  * coordenador aprova o que deve ser baixado. A lógica fica no núcleo (@paluama/core/page-watch),
  * usada também pelo worker.
  */
 
 const pageSchema = z.object({
-  insurerId: z.uuid("Escolha a seguradora."),
   name: z.string().trim().max(120, "Nome muito longo.").optional(),
   url: z.string().trim().min(10, "Informe o endereço da página.").max(2000, "Endereço muito longo."),
 });
@@ -111,10 +111,11 @@ export async function createSourcePage(input: Record<string, unknown>, actor: Li
   const data = parseOrThrow(pageSchema, input);
   const url = checkUrl(data.url);
   const db = getDb();
-  if (!(await db.query.insurers.findFirst({ where: eq(insurers.id, data.insurerId) }))) throw new LibraryError("Seguradora não encontrada.");
   if (await db.query.sourcePages.findFirst({ where: eq(sourcePages.url, url) })) throw new LibraryError("Esta página já está cadastrada.");
+  // A seguradora é informada pelo nome público; se ainda não existir, é cadastrada automaticamente.
+  const insurer = await insurerByName(input.insurerName, actor);
   const name = data.name || pageNameFromUrl(url);
-  const [page] = await db.insert(sourcePages).values({ insurerId: data.insurerId, name, url, createdBy: actor.id }).returning({ id: sourcePages.id });
+  const [page] = await db.insert(sourcePages).values({ insurerId: insurer.id, name, url, createdBy: actor.id }).returning({ id: sourcePages.id });
   await writeAudit({ action: "document.page_create", actorUserId: actor.id, targetType: "source_page", targetId: page.id, ipAddress: actor.ipAddress, details: { name, url } });
   const first = await checkPage(page.id, { notify: false });
   return { pageId: page.id, first };

@@ -10,11 +10,9 @@ export function SubmitPdfForm({ insurers, lines, maxMb }: { insurers: Option[]; 
   return (
     <ActionForm action={submitPdfAction} submitLabel="Enviar para o coordenador" pendingLabel="Enviando…" resetOnSuccess encType="multipart/form-data">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Seguradora" htmlFor="sub-insurer">
-          <Select id="sub-insurer" name="insurerId" required defaultValue="">
-            <option value="" disabled>Escolha…</option>
-            {insurers.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-          </Select>
+        <Field label="Seguradora" htmlFor="sub-insurer" hint="O nome conhecido (ex.: Porto Seguro).">
+          <Input id="sub-insurer" name="insurerName" required minLength={2} maxLength={120} list="sub-insurers" autoComplete="off" />
+          <datalist id="sub-insurers">{insurers.map((i) => <option key={i.id} value={i.name} />)}</datalist>
         </Field>
         <Field label="Ramo" htmlFor="sub-line">
           <Select id="sub-line" name="lineId" required defaultValue="">

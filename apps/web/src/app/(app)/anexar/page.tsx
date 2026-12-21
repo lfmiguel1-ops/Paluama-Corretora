@@ -18,10 +18,10 @@ export default async function SubmitPdfPage() {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card>
-          {options.insurers.length && options.lines.length ? (
+          {options.lines.length ? (
             <SubmitPdfForm insurers={options.insurers} lines={options.lines} maxMb={maxUploadMb()} />
           ) : (
-            <Alert tone="info">O coordenador ainda não cadastrou seguradoras e ramos.</Alert>
+            <Alert tone="info">O coordenador ainda não cadastrou os ramos.</Alert>
           )}
         </Card>
         <Card title="Antes de enviar">

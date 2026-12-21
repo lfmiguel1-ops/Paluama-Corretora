@@ -43,8 +43,13 @@ grave). Atenção especial a tabelas, valores em R$ e percentuais.
 
 Só versões **aprovadas** são usadas nas consultas.
 
+**Antes de tudo, cadastre os ramos** em Biblioteca › Catálogo › Ramos e modalidades (ex.: Residencial,
+Automóvel, Empresarial). Na lista de PDFs o ramo é escolhido numa lista fechada, sem digitar. Nomes
+repetidos ou quase iguais são recusados. Ramo cadastrado depois também vale: os PDFs já listados recebem o
+ramo na hora.
+
 **Páginas das seguradoras (catálogo automático)** — em Biblioteca › Páginas das seguradoras, informe só
-a **seguradora** e o **endereço da página** que lista as condições gerais (ex.: a página do seguro
+o **nome da seguradora** (o nome conhecido; se for nova, é cadastrada na hora, sem razão social) e o **endereço da página** que lista as condições gerais (ex.: a página do seguro
 residencial da Porto). O sistema lê a página **sem baixar nada** e monta a **lista de disponibilidade**:
 cada PDF com **ramo**, **produto** e **data**, lidos do nome do arquivo.
 - Vêm **marcadas só as versões atuais** de cada produto. Versões anteriores de até 5 anos podem ser
@@ -63,7 +68,7 @@ cada PDF com **ramo**, **produto** e **data**, lidos do nome do arquivo.
   recebem e-mail. **Nada novo é baixado sem a sua aprovação na lista.** PDFs já baixados que mudarem no
   mesmo endereço viram nova versão aguardando revisão.
 
-**PDF anexado por funcionário** — qualquer funcionário pode anexar um PDF pelo menu **Anexar PDF**
+**PDF anexado por funcionário** — qualquer funcionário pode anexar um PDF pelo menu **Anexar PDF** (para coordenadores, fica na Biblioteca, junto de Documentos)
 (ex.: condições recebidas do comercial da seguradora). Você recebe um e-mail; o arquivo fica
 **aguardando revisão** e só vale nas respostas depois da sua aprovação (até 20 envios por pessoa por dia).
 

@@ -170,7 +170,7 @@ export async function submitPdfAction(_prev: FormState, f: FormData): Promise<Fo
   const a = await actor("documents.submit");
   return guard(async () => {
     const r = await submitPdf(
-      { insurerId: text(f, "insurerId"), lineId: text(f, "lineId"), productName: optional(f, "productName"), notes: optional(f, "notes") },
+      { insurerName: text(f, "insurerName"), lineId: text(f, "lineId"), productName: optional(f, "productName"), notes: optional(f, "notes") },
       await readFile(f),
       a,
     );
@@ -299,7 +299,7 @@ export async function createSourcePageAction(_: FormState, form: FormData): Prom
   const a = await actor("documents.manage");
   let pageId = "";
   const result = await guard(async () => {
-    const created = await createSourcePage({ insurerId: text(form, "insurerId"), url: text(form, "url") }, a);
+    const created = await createSourcePage({ insurerName: text(form, "insurerName"), url: text(form, "url") }, a);
     pageId = created.pageId;
   });
   if (result.error) return result;
@@ -331,11 +331,18 @@ export async function approveSourceLinksAction(pageId: string, _: FormState, for
       revalidatePath(`/biblioteca/fontes/${pageId}`);
       return { success: `${ids.length} PDF(s) tirado(s) da lista. Eles continuam em "Tirados da lista" e podem ser baixados depois.` };
     }
-    const selections = ids.map((linkId) => ({ linkId, lineId: text(form, `line_${linkId}`), productName: optional(form, `product_${linkId}`) }));
+    if (!ids.length) return { error: "Marque pelo menos um PDF." };
+    const all = ids.map((linkId) => ({ linkId, lineId: text(form, `line_${linkId}`), productName: optional(form, `product_${linkId}`) }));
+    // Os marcados sem ramo não travam os demais: ficam na lista para escolher o ramo depois.
+    const selections = all.filter((s) => s.lineId);
+    const withoutLine = all.length - selections.length;
+    if (!selections.length) return { error: "Escolha o ramo dos PDFs marcados (coluna Ramo) antes de aprovar." };
     const r = await approveSourceLinks(pageId, selections, a);
     revalidatePath(`/biblioteca/fontes/${pageId}`);
     return {
-      success: `${r.queued} PDF(s) na fila de download. Depois de baixados e lidos, os que saírem sem ressalvas serão aprovados em seu nome; os demais ficam aguardando revisão.`,
+      success:
+        `${r.queued} PDF(s) na fila de download. Depois de baixados e lidos, os que saírem sem ressalvas serão aprovados em seu nome; os demais ficam aguardando revisão.` +
+        (withoutLine ? ` ${withoutLine} PDF(s) marcado(s) sem ramo ficaram na lista: escolha o ramo e aprove de novo.` : ""),
     };
   });
 }

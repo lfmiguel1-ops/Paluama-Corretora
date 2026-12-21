@@ -79,8 +79,8 @@ compartilhar ou imprimir de novo.
 
 ### Anexar PDF
 
-Recebeu condições gerais que não estão no site da seguradora? Use o menu **Anexar PDF**: escolha a
-seguradora e o ramo, informe o produto (se souber) e envie o arquivo. O coordenador confere antes de o
+Recebeu condições gerais que não estão no site da seguradora? Use o menu **Anexar PDF**: digite o
+nome da seguradora, escolha o ramo, informe o produto (se souber) e envie o arquivo. O coordenador confere antes de o
 documento valer nas respostas.
 
 ### Dicas

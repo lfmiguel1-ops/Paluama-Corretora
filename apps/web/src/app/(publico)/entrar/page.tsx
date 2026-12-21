@@ -4,6 +4,9 @@ import { Alert } from "@/components/ui";
 import { getCurrentUser } from "@/lib/server/session";
 import { LoginForm } from "./login-form";
 
+// Sempre gerada na hora (depende de quem está logado).
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Entrar" };
 
 const NOTICES: Record<string, { tone: "success" | "info"; text: string }> = {

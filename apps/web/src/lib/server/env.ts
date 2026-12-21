@@ -12,6 +12,15 @@ const schema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET precisa ter ao menos 32 caracteres"),
   /** Endereço público da aplicação, ex.: https://sistema.paluama.com.br */
   APP_URL: z.url(),
+  /**
+   * Outros endereços pelos quais o sistema também é acessado (ex.: o endereço do Tailscale),
+   * separados por vírgula. O login só aceita pedidos vindos do APP_URL e destes endereços.
+   */
+  TRUSTED_ORIGINS: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean))
+    .pipe(z.array(z.url({ protocol: /^https?$/ }))),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().optional(),
   /** "true" para TLS direto (porta 465); caso contrário usa STARTTLS quando disponível. */

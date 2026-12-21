@@ -43,6 +43,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-paluama}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-paluama}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Defina BETTER_AUTH_SECRET no .env}
       APP_URL: ${APP_URL:?Defina APP_URL no .env}
+      # Outros endereços de acesso (ex.: Tailscale), separados por vírgula.
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -119,8 +121,9 @@ services:
     environment:
       APP_DOMAIN: ${APP_DOMAIN:-sistema.paluama.com.br}
     ports:
-      - "80:80"
-      - "443:443"
+      # CADDY_BIND_IP limita a qual endereço do servidor o Caddy responde (ex.: só a rede interna).
+      - "${CADDY_BIND_IP:-0.0.0.0}:80:80"
+      - "${CADDY_BIND_IP:-0.0.0.0}:443:443"
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

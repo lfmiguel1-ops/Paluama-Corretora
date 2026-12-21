@@ -91,6 +91,17 @@ describe("login", () => {
     expect(res.status).toBe(403);
   });
 
+  it("aceita login pelo endereço alternativo cadastrado em TRUSTED_ORIGINS", async () => {
+    const admin = await seedAdmin();
+    const user = await createActiveUser(admin);
+    const res = await callAuth("/sign-in/email", {
+      body: { email: user.email, password: STRONG_PASSWORD },
+      origin: "https://acesso-interno.example",
+      fetchSite: "cross-site",
+    });
+    expect(res.status).toBe(200);
+  });
+
   it("recusa ação com sessão aberta vinda de outra origem (proteção CSRF)", async () => {
     const admin = await seedAdmin();
     const user = await createActiveUser(admin);

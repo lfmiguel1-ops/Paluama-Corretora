@@ -152,6 +152,32 @@ function classify(text: string, url: string, ctx: Awaited<ReturnType<typeof clas
 
 const LISTED: SourceLinkStatus[] = ["disponivel", "antigo", "conhecido", "novo"];
 
+/**
+ * Completa o ramo (e o produto) dos PDFs ainda na lista que ficaram sem ramo, sem ler a página de novo.
+ * Usado quando um ramo é cadastrado ou ganha palavras-chave. Não mexe no que o coordenador já escolheu.
+ */
+export async function reclassifyListedLinks(): Promise<number> {
+  const db = getDb();
+  const rows = await db
+    .select({ id: sourcePageLinks.id, linkText: sourcePageLinks.linkText, url: sourcePageLinks.url, productName: sourcePageLinks.productName, insurerId: sourcePages.insurerId })
+    .from(sourcePageLinks)
+    .innerJoin(sourcePages, eq(sourcePages.id, sourcePageLinks.pageId))
+    .where(and(inArray(sourcePageLinks.status, [...LISTED, "ignorado"]), isNull(sourcePageLinks.lineId)));
+  const contexts = new Map<string, Awaited<ReturnType<typeof classificationContext>>>();
+  let updated = 0;
+  for (const row of rows) {
+    let ctx = contexts.get(row.insurerId);
+    if (!ctx) contexts.set(row.insurerId, (ctx = await classificationContext(row.insurerId)));
+    const c = classify(row.linkText, row.url, ctx);
+    if (!c.lineId) continue;
+    // O produto lido sem o ramo cadastrado pode ter ficado com a palavra do ramo (ex.: "Resid Essencial"):
+    // recalcula. Na lista, o produto ainda não foi confirmado pelo coordenador (isso só acontece ao aprovar).
+    await db.update(sourcePageLinks).set({ lineId: c.lineId, productName: c.productName ?? row.productName }).where(eq(sourcePageLinks.id, row.id));
+    updated++;
+  }
+  return updated;
+}
+
 /** Lê a página, atualiza a lista de disponibilidade e confere os PDFs já baixados. Nunca baixa PDF novo. */
 export async function checkPage(pageId: string, opts: { notify?: boolean } = {}): Promise<PageCheckResult> {
   const db = getDb();

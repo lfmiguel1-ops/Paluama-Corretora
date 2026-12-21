@@ -41,9 +41,17 @@ describe("catálogo", () => {
     const { admin, insurerId, lineId } = await setupCatalog();
     await expect(saveInsurer({ name: "seguradora alfa" }, admin)).rejects.toThrow(/Já existe/);
     await expect(saveLine({ name: "EMPRESARIAL" }, admin)).rejects.toThrow(/Já existe/);
+    // Acento, espaço ou erro de digitação pequeno também contam como o mesmo nome.
+    await expect(saveLine({ name: " Empresárial " }, admin)).rejects.toThrow(/Já existe o ramo "Empresarial"/);
+    await expect(saveLine({ name: "Empresaral" }, admin)).rejects.toThrow(/Já existe o ramo "Empresarial"/);
+    await expect(saveInsurer({ name: "Seguradora Alfaa" }, admin)).rejects.toThrow(/Já existe a seguradora/);
+    // Nomes curtos e diferentes continuam permitidos; editar o próprio ramo também.
+    await saveLine({ name: "Vida" }, admin);
+    await saveLine({ name: "Auto" }, admin);
+    await saveLine({ name: "Empresarial", description: "Empresas" }, admin, lineId);
     await expect(saveProduct({ insurerId, lineId, name: "alfa empresa" }, admin)).rejects.toThrow(/já tem o produto/);
     const options = await catalogOptions();
-    expect(options.lines[0].modalities.map((m) => m.name)).toEqual(["Comércio e serviços"]);
+    expect(options.lines.find((l) => l.name === "Empresarial")!.modalities.map((m) => m.name)).toEqual(["Comércio e serviços"]);
     expect(options.products.map((p) => p.name)).toEqual(["Alfa Empresa"]);
   });
 

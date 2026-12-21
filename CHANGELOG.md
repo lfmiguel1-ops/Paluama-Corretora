@@ -17,6 +17,9 @@
 ### Adicionado
 - Seguradora informada só pelo **nome público** nas Páginas das seguradoras e no Anexar PDF: se ainda
   não existir, é cadastrada automaticamente (razão social e demais dados são opcionais, no Catálogo).
+  Ramos e seguradoras com nome igual ou quase igual (acento, maiúscula, espaço ou erro de digitação
+  de até 2 letras) são recusados. Ao cadastrar um ramo, os PDFs já listados nas páginas recebem o ramo
+  na hora. Aprovar a lista com PDFs sem ramo não trava mais os demais: os sem ramo ficam na lista.
   Menu **Anexar PDF** junto de Documentos, na Biblioteca (funcionários continuam vendo no menu principal).
 - Ajustes feitos pela TI direto no servidor, agora no código oficial e configuráveis pelo `.env`:
   `TRUSTED_ORIGINS` (outros endereços aceitos pelo login, ex.: Tailscale), `CADDY_BIND_IP`

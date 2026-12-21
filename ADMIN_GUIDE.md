@@ -43,6 +43,11 @@ grave). Atenção especial a tabelas, valores em R$ e percentuais.
 
 Só versões **aprovadas** são usadas nas consultas.
 
+**Antes de tudo, cadastre os ramos** em Biblioteca › Catálogo › Ramos e modalidades (ex.: Residencial,
+Automóvel, Empresarial). Na lista de PDFs o ramo é escolhido numa lista fechada, sem digitar. Nomes
+repetidos ou quase iguais são recusados. Ramo cadastrado depois também vale: os PDFs já listados recebem o
+ramo na hora.
+
 **Páginas das seguradoras (catálogo automático)** — em Biblioteca › Páginas das seguradoras, informe só
 o **nome da seguradora** (o nome conhecido; se for nova, é cadastrada na hora, sem razão social) e o **endereço da página** que lista as condições gerais (ex.: a página do seguro
 residencial da Porto). O sistema lê a página **sem baixar nada** e monta a **lista de disponibilidade**:

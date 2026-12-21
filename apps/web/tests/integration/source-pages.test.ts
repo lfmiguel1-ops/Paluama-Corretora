@@ -53,6 +53,16 @@ async function setup() {
 }
 
 describe("páginas das seguradoras (tela do coordenador)", () => {
+  it("sem ramo cadastrado a lista fica sem ramo; ao cadastrar o ramo, os PDFs listados recebem o ramo na hora", async () => {
+    const admin = await seedAdmin();
+    await saveInsurer({ name: "Seguradora Simulada" }, admin);
+    links = [{ href: "/cg/cg-resid-essencial-ago-25.pdf", text: "DOWNLOAD" }];
+    const { pageId } = await createSourcePage({ insurerName: "Seguradora Simulada", url: `${base}/condicoes/seguro-residencial` }, admin);
+    expect((await getSourcePage(pageId))!.links[0].lineId).toBeNull();
+    const lineId = await saveLine({ name: "Residencial" }, admin);
+    expect((await getSourcePage(pageId))!.links[0]).toMatchObject({ lineId, productName: "Essencial" });
+  });
+
   it("seguradora informada só pelo nome: nova é cadastrada na hora; nome parecido reaproveita a existente", async () => {
     const { admin, insurerId } = await setup();
     const a = await createSourcePage({ insurerName: "  seguradora   SIMULADA ", url: `${base}/condicoes/seguro-residencial` }, admin);

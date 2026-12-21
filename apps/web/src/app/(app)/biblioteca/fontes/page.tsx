@@ -16,7 +16,7 @@ export default async function SourcePagesPage() {
     <>
       <PageHeader
         title="Páginas das seguradoras"
-        description="O sistema lê estas páginas toda segunda-feira às 6h. PDFs novos que batem com uma regra são baixados e ficam aguardando revisão; nada é aprovado sozinho."
+        description="Cadastre só a seguradora e o endereço da página. O sistema lista os PDFs por ramo, produto e data, sem baixar; você aprova o que entra na biblioteca. Toda segunda-feira às 6h a página é relida e os PDFs novos entram na lista."
       />
       <div className="grid gap-6">
         <Card title="Páginas acompanhadas">
@@ -29,7 +29,7 @@ export default async function SourcePagesPage() {
                   <tr className="border-b border-border text-left text-xs text-muted">
                     <th className="py-2 pr-3 font-medium">Seguradora / página</th>
                     <th className="py-2 pr-3 font-medium">Última leitura</th>
-                    <th className="py-2 pr-3 font-medium">Regras</th>
+                    <th className="py-2 pr-3 font-medium">Na lista</th>
                     <th className="py-2 pr-3 font-medium">Situação</th>
                   </tr>
                 </thead>
@@ -41,15 +41,17 @@ export default async function SourcePagesPage() {
                         <div className="max-w-md truncate text-xs text-muted">{p.url}</div>
                       </td>
                       <td className="py-2 pr-3 text-xs">{p.last_checked_at ? formatDateTime(new Date(p.last_checked_at)) : "—"}</td>
-                      <td className="py-2 pr-3">{p.rules}</td>
+                      <td className="py-2 pr-3">{p.disponiveis}</td>
                       <td className="py-2 pr-3">
                         <div className="flex flex-wrap gap-1">
                           {!p.active ? <Badge color="gray">Pausada</Badge> : null}
                           {p.last_status === "erro" ? <Badge color="red">Erro na leitura</Badge> : null}
                           {p.aguardando ? <Badge color="amber">{p.aguardando} aguardando revisão</Badge> : null}
-                          {p.novos ? <Badge color="blue">{p.novos} PDF(s) novo(s) sem regra</Badge> : null}
-                          {p.rules === 0 ? <Badge color="gray">Sem regras</Badge> : null}
-                          {p.active && p.last_status === "ok" && !p.aguardando && !p.novos && p.rules > 0 ? <Badge color="green">Em dia</Badge> : null}
+                          {p.novos ? <Badge color="blue">{p.novos} PDF(s) novo(s) para aprovar</Badge> : null}
+                          {p.na_fila ? <Badge color="blue">{p.na_fila} na fila de download</Badge> : null}
+                          {p.erros ? <Badge color="red">{p.erros} falha(s) ao baixar</Badge> : null}
+                          {p.importados === 0 ? <Badge color="gray">Lista ainda não aprovada</Badge> : null}
+                          {p.active && p.last_status === "ok" && !p.aguardando && !p.novos && !p.erros && p.importados > 0 ? <Badge color="green">Em dia</Badge> : null}
                         </div>
                       </td>
                     </tr>
@@ -59,7 +61,7 @@ export default async function SourcePagesPage() {
             </div>
           )}
         </Card>
-        <Card title="Cadastrar página" description="Use a página do site da seguradora que lista as condições gerais (inclusive as anteriores).">
+        <Card title="Cadastrar página" description="Use a página do site da seguradora que lista as condições gerais (inclusive as anteriores). Uma seguradora pode ter várias páginas (uma por ramo, por exemplo).">
           {options.insurers.length ? <NewPageForm insurers={options.insurers} /> : <Alert tone="info">Cadastre a seguradora no Catálogo primeiro.</Alert>}
         </Card>
       </div>

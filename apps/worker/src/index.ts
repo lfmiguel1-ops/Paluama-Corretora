@@ -14,12 +14,11 @@ if (!process.env.DATABASE_URL) {
   }
 }
 
-const { documentVersions, getDb, getPool } = await import("@paluama/db");
-const { CHECK_SOURCES_QUEUE, enqueueProcessing, getBoss, PROCESS_DOCUMENT_QUEUE, RETENTION_QUEUE, stopBoss } = await import(
-  "@paluama/core/queue"
-);
+const { documentVersions, getDb, getPool, sourcePageLinks } = await import("@paluama/db");
+const { CHECK_SOURCES_QUEUE, DOWNLOAD_LINKS_QUEUE, enqueueLinkDownloads, enqueueProcessing, getBoss, PROCESS_DOCUMENT_QUEUE, RETENTION_QUEUE, stopBoss } =
+  await import("@paluama/core/queue");
 const { checkAllSources } = await import("@paluama/core/source-check");
-const { checkAllPages } = await import("@paluama/core/page-watch");
+const { checkAllPages, downloadQueuedLinks, finalizePreApproval } = await import("@paluama/core/page-watch");
 const { runRetention } = await import("@paluama/core/retention");
 const { processVersion } = await import("@paluama/core/processing");
 const { embedMissingChunks } = await import("@paluama/core/embeddings");
@@ -49,6 +48,11 @@ await boss.work<ProcessDocumentJob>(
         console.error("[worker] falha ao calcular vetores", error);
       }
     }
+    if (outcome === "processado") {
+      // Baixado pela lista de disponibilidade: aprova sozinho se a leitura saiu apta; senão fica para revisão.
+      const auto = await finalizePreApproval(job.data.versionId);
+      if (auto !== "nada") console.log(`[worker] versão ${job.data.versionId}: ${auto === "aprovada" ? "aprovada automaticamente" : "fica para revisão"}`);
+    }
     processed += 1;
     lastJobAt = new Date();
     console.log(`[worker] versão ${job.data.versionId}: ${outcome} em ${Math.round((Date.now() - started) / 1000)} s`);
@@ -59,17 +63,24 @@ await boss.work<ProcessDocumentJob>(
 // Rotinas agendadas (horário de Brasília). Executam uma de cada vez, sem sobrepor.
 await boss.createQueue(CHECK_SOURCES_QUEUE, { policy: "singleton", retryLimit: 1, expireInSeconds: 3 * 60 * 60 });
 await boss.createQueue(RETENTION_QUEUE, { policy: "singleton", retryLimit: 1, expireInSeconds: 60 * 60 });
-// Segunda-feira, 6h: lê as páginas das seguradoras (baixa só PDFs novos, que ficam aguardando revisão)
-// e confere os PDFs monitorados individualmente (só avisa).
+// Segunda-feira, 6h: lê as páginas das seguradoras (PDFs novos entram na lista de disponibilidade e a
+// equipe é avisada; nada novo é baixado sem aprovação) e confere os PDFs monitorados individualmente.
 await boss.schedule(CHECK_SOURCES_QUEUE, "0 6 * * 1", null, { tz: "America/Sao_Paulo" });
 // Todo dia, 3h30: apaga registros mais antigos que o prazo de guarda configurado.
 await boss.schedule(RETENTION_QUEUE, "30 3 * * *", null, { tz: "America/Sao_Paulo" });
 await boss.work(CHECK_SOURCES_QUEUE, async () => {
   const pages = await checkAllPages();
-  console.log(`[worker] páginas das seguradoras: ${pages.pages} lida(s), ${pages.imported} versão(ões) nova(s) baixada(s), ${pages.errors} com erro`);
+  console.log(
+    `[worker] páginas das seguradoras: ${pages.pages} lida(s), ${pages.available} PDF(s) novo(s) na lista, ${pages.changed} alterado(s), ${pages.errors} com erro`,
+  );
   const totals = await checkAllSources();
   console.log(`[worker] origens verificadas: ${totals.igual} sem alteração, ${totals.alterado} alterada(s), ${totals.erro} com erro`);
   return { pages, ...totals };
+});
+await boss.work(DOWNLOAD_LINKS_QUEUE, { batchSize: 1, pollingIntervalSeconds: 5 }, async () => {
+  const totals = await downloadQueuedLinks();
+  console.log(`[worker] PDFs aprovados na lista: ${totals.downloaded} baixado(s), ${totals.duplicates} já existente(s), ${totals.failures} com erro`);
+  return totals;
 });
 await boss.work(RETENTION_QUEUE, async () => {
   const removed = await runRetention();
@@ -98,6 +109,9 @@ async function sweep() {
     .limit(500);
   for (const { id } of stuck) await enqueueProcessing(id);
   if (stuck.length) console.log(`[worker] ${stuck.length} versão(ões) recolocada(s) na fila`);
+  // PDFs aprovados na lista que ficaram para trás (ex.: worker reiniciado no meio do download).
+  const waiting = await getDb().select({ id: sourcePageLinks.id }).from(sourcePageLinks).where(eq(sourcePageLinks.status, "na_fila")).limit(1);
+  if (waiting.length) await enqueueLinkDownloads();
   const embedded = await embedMissingChunks(undefined, 500);
   if (embedded) console.log(`[worker] ${embedded} trecho(s) pendente(s) indexado(s) por significado`);
   health = await checkHealth();

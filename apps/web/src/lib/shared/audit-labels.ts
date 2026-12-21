@@ -35,7 +35,10 @@ export const AUDIT_LABELS: Record<string, string> = {
   "document.page_update": "Alterou página de seguradora acompanhada",
   "document.page_rule": "Alterou regra de página de seguradora",
   "document.page_check": "Verificou página de seguradora",
-  "document.page_import": "Importou PDF de página de seguradora",
+  "document.page_import": "Baixou PDF aprovado na lista da página de seguradora",
+  "document.page_approve_list": "Aprovou PDFs da lista de disponibilidade",
+  "document.auto_approve": "Versão aprovada automaticamente (lista aprovada e leitura sem ressalvas)",
+  "document.submit": "Enviou PDF para a biblioteca (aguarda o coordenador)",
   "settings.update": "Alterou configurações",
   "settings.test_email": "Enviou e-mail de teste",
 };

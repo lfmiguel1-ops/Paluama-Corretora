@@ -6,7 +6,7 @@ import { Answer, SourceList } from "@/components/answer/answer-view";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import type { ConsultOptions } from "@/lib/server/ai/options";
 import type { ConsultEvent, SourceView } from "@/lib/server/ai/consult";
-import { saveFeedbackAction } from "./consulta-actions";
+import { reuseTeamAnswerAction, saveFeedbackAction } from "./consulta-actions";
 
 type Mode = "todas" | "comparar" | "uma" | "clausula";
 
@@ -24,7 +24,23 @@ interface Result {
   sources: SourceView[];
   warnings: string[];
   insurersWithoutDocuments: string[];
+  reused?: { fromMessageId: string; answeredAt: string };
 }
+
+type Suggestion = { messageId: string; question: string; answeredAt: string; similarity: number };
+
+export interface ConsultaInitial {
+  question: string;
+  lineId: string;
+  insurerIds: string[];
+  productId: string | null;
+  mode: Mode;
+  includeHistorical: boolean;
+  referenceDate: string | null;
+}
+
+const fmtDateTime = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const EXAMPLES = [
   "Quais seguradoras possuem cobertura para danos elétricos e quais são as principais exclusões?",
@@ -74,15 +90,16 @@ function Feedback({ messageId }: { messageId: string }) {
   );
 }
 
-export function Consulta({ options, disclaimer }: { options: ConsultOptions; disclaimer: string }) {
+export function Consulta({ options, disclaimer, initial }: { options: ConsultOptions; disclaimer: string; initial?: ConsultaInitial | null }) {
   const firstLine = options.lines.find((l) => l.documentCount > 0)?.id ?? options.lines[0]?.id ?? "";
-  const [lineId, setLineId] = useState(firstLine);
-  const [insurerIds, setInsurerIds] = useState<string[]>([]);
-  const [productId, setProductId] = useState("");
-  const [mode, setMode] = useState<Mode>("todas");
-  const [includeHistorical, setIncludeHistorical] = useState(false);
-  const [referenceDate, setReferenceDate] = useState("");
-  const [question, setQuestion] = useState("");
+  const [lineId, setLineId] = useState(initial?.lineId ?? firstLine);
+  const [insurerIds, setInsurerIds] = useState<string[]>(initial?.insurerIds ?? []);
+  const [productId, setProductId] = useState(initial?.productId ?? "");
+  const [mode, setMode] = useState<Mode>(initial?.mode ?? "todas");
+  const [includeHistorical, setIncludeHistorical] = useState(initial?.includeHistorical ?? false);
+  const [referenceDate, setReferenceDate] = useState(initial?.referenceDate ?? "");
+  const [question, setQuestion] = useState(initial?.question ?? "");
+  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [streamText, setStreamText] = useState("");
@@ -100,9 +117,21 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
     setProductId("");
   }
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  async function openSuggestion(s: Suggestion) {
     setError(null);
+    setRunning(true);
+    const r = await reuseTeamAnswerAction(s.messageId);
+    setRunning(false);
+    if (!r.ok) return setError(r.error);
+    setSuggestions(null);
+    setSubmittedQuestion(r.question);
+    setResult(r.result);
+  }
+
+  async function submit(event: React.FormEvent | null, force = false) {
+    event?.preventDefault();
+    setError(null);
+    setSuggestions(null);
     if (question.trim().length < 5) return setError("Escreva a pergunta.");
     if (mode === "comparar" && insurerIds.length === 1) return setError("Para comparar, marque duas ou mais seguradoras (ou nenhuma, para comparar todas).");
     if (mode === "uma" && insurerIds.length !== 1) return setError("Marque a seguradora a consultar.");
@@ -120,7 +149,7 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
       const response = await fetch("/api/consultas", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question, lineId, insurerIds, productId: productId || null, mode, includeHistorical: referenceDate ? false : includeHistorical, referenceDate: referenceDate || null }),
+        body: JSON.stringify({ question, lineId, insurerIds, productId: productId || null, mode, includeHistorical: referenceDate ? false : includeHistorical, referenceDate: referenceDate || null, force }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -143,9 +172,12 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
           else if (ev.type === "texto") {
             setStatus(null);
             setStreamText((t) => t + ev.delta);
+          } else if (ev.type === "sugestoes") {
+            finished = true;
+            setSuggestions(ev.items);
           } else if (ev.type === "fim") {
             finished = true;
-            setResult({ messageId: ev.messageId, status: ev.status, text: ev.text, sources: ev.sources, warnings: ev.warnings, insurersWithoutDocuments: ev.insurersWithoutDocuments });
+            setResult({ messageId: ev.messageId, status: ev.status, text: ev.text, sources: ev.sources, warnings: ev.warnings, insurersWithoutDocuments: ev.insurersWithoutDocuments, reused: ev.reused });
           } else if (ev.type === "erro") {
             finished = true;
             setError(ev.message);
@@ -259,7 +291,28 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
 
       <section aria-live="polite" className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-5 shadow-sm">
         <h2 className="text-base font-semibold">Resposta {line ? <span className="font-normal text-muted">· {line.name}</span> : null}</h2>
-        {!running && !result && !streamText ? (
+        {suggestions ? (
+          <div className="flex flex-col gap-3 rounded-md border border-brand-700/30 bg-brand-50 p-4 text-sm">
+            <p className="font-medium text-brand-900">A equipe já fez pergunta(s) parecida(s) neste mesmo escopo, com a biblioteca igual. Ver uma delas não tem custo:</p>
+            <ul className="flex flex-col gap-2">
+              {suggestions.map((s) => (
+                <li key={s.messageId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface p-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{s.question}</p>
+                    <p className="text-xs text-muted">Respondida em {fmtDateTime(s.answeredAt)}</p>
+                  </div>
+                  <Button type="button" variant="secondary" className="min-h-8 px-3 text-xs" disabled={running} onClick={() => openSuggestion(s)}>
+                    Ver esta resposta
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <div>
+              <Button type="button" disabled={running} onClick={() => submit(null, true)}>Perguntar à IA mesmo assim</Button>
+            </div>
+          </div>
+        ) : null}
+        {!running && !result && !streamText && !suggestions ? (
           <div className="text-sm text-muted">
             <p>As respostas usam somente documentos aprovados e sempre indicam a fonte (documento, versão e página).</p>
             <p className="mt-3 font-medium text-foreground">Exemplos de perguntas:</p>
@@ -271,6 +324,16 @@ export function Consulta({ options, disclaimer }: { options: ConsultOptions; dis
           </div>
         ) : null}
         {status ? <p className="animate-pulse text-sm text-muted">{status}</p> : null}
+        {result?.reused ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-green-700/30 bg-green-50 p-3 text-sm text-green-900">
+            <span>
+              Resposta reaproveitada de uma consulta da equipe em {fmtDateTime(result.reused.answeredAt)}, com os mesmos documentos aprovados. Sem custo de IA.
+            </span>
+            <Button type="button" variant="secondary" className="min-h-8 px-3 text-xs" disabled={running} onClick={() => submit(null, true)}>
+              Perguntar de novo à IA
+            </Button>
+          </div>
+        ) : null}
         {result?.insurersWithoutDocuments.length ? (
           <Alert tone="warning">Sem documentos aprovados para análise: {result.insurersWithoutDocuments.join(", ")}. A comparação não as inclui.</Alert>
         ) : null}

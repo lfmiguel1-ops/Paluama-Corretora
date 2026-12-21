@@ -112,7 +112,22 @@ Migração: `0006_importacao_url.sql`.
 | `source_page_rules` | Regra: PDFs da página cujo texto/nome contém o filtro viram versões de um documento |
 | `source_page_links` | Cada PDF já visto na página: texto do link, situação (conhecido, novo, importado, ignorado, erro), versão criada, ETag/Last-Modified e hash para saber se mudou sem baixar |
 
-Migração: `0007_acompanhamento_paginas.sql`. A pesquisa pela data da contratação usa as colunas
+Migração: `0007_acompanhamento_paginas.sql`.
+
+## Catálogo automático e reaproveitamento (Etapa 7)
+
+| Tabela / coluna | Finalidade |
+|---|---|
+| `insurance_lines.keywords` | Palavras que identificam o ramo no nome dos PDFs (além do nome do ramo) |
+| `source_page_links.line_id` / `product_name` / `link_date` / `link_date_end` | Classificação automática de cada PDF (editável pelo coordenador antes de aprovar) |
+| `source_page_links.status` | `disponivel`, `na_fila`, `importado`, `antigo` (mais de 5 anos, nunca baixado), `ignorado`, `erro` |
+| `source_page_links.approved_by` | Quem aprovou o download na lista |
+| `document_versions.pre_approved_by` / `pre_approved_at` | Aprovação automática após a leitura, se o resultado for "apto" |
+| `messages.reused_from_message_id` | Resposta copiada de uma consulta anterior (sem chamar a IA) |
+| `answer_index` | Respostas reaproveitáveis pela equipe: escopo, pergunta normalizada, vetor da pergunta (768) e impressão digital da biblioteca |
+
+`source_page_rules` deixou de ser usada (mantida para não perder dados antigos).
+Migração: `0008_catalogo_reaproveitamento.sql`. A pesquisa pela data da contratação usa as colunas
 `valid_from`/`valid_until` já existentes em `document_versions`.
 
 Os PDFs **não** ficam no banco: ficam numa pasta privada do servidor, nomeados pelo hash SHA-256.

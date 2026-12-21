@@ -14,8 +14,8 @@ describe("matriz de permissões", () => {
     expect(can("gestor_documental", "settings.manage")).toBe(false);
     expect(can("gestor_documental", "audit.view")).toBe(false);
   });
-  it("funcionário só consulta", () => {
-    expect(PERMISSIONS.filter((p) => can("funcionario", p))).toEqual(["search.use"]);
+  it("funcionário consulta e pode anexar PDF (que aguarda o coordenador)", () => {
+    expect(PERMISSIONS.filter((p) => can("funcionario", p))).toEqual(["search.use", "documents.submit"]);
   });
   it("perfil desconhecido ou vazio não tem nenhuma permissão", () => {
     expect(can("root", "search.use")).toBe(false);

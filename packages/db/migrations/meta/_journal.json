@@ -57,6 +57,13 @@
       "when": 1794836259399,
       "tag": "0007_acompanhamento_paginas",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797877268151,
+      "tag": "0008_catalogo_reaproveitamento",
+      "breakpoints": true
     }
   ]
 }

@@ -67,6 +67,12 @@ export async function saveInsurer(input: InsurerInput, actor: LibraryActor, id?:
 const lineSchema = z.object({
   name: name("do ramo"),
   description: optionalText(1000, "Descrição"),
+  /** Palavras que identificam o ramo no nome dos PDFs (separadas por vírgula na tela). */
+  keywords: z
+    .array(z.string().trim().toLowerCase().max(40, "Palavra-chave muito longa."))
+    .max(30, "No máximo 30 palavras-chave.")
+    .default([])
+    .transform((list) => [...new Set(list.filter((k) => k.length >= 3))]),
   active: z.boolean().default(true),
 });
 export type LineInput = z.input<typeof lineSchema>;

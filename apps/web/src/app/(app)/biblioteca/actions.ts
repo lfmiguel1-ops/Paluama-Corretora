@@ -15,14 +15,13 @@ import {
 } from "@/lib/server/library/documents";
 import { checkSourceNow, importDocumentFromUrl, importVersionFromUrl, inspectUrl, setSourceActive, type InspectResult } from "@/lib/server/library/url-import";
 import {
-  addRule,
+  approveSourceLinks,
   checkSourcePageNow,
   createSourcePage,
-  ignoreSourceLink,
-  importSourceLink,
-  removeRule,
   setSourcePageActive,
+  toggleIgnoreSourceLink,
 } from "@/lib/server/library/source-pages";
+import { submitPdf } from "@/lib/server/library/submissions";
 import { clientIpFromHeaders, userAgentFromHeaders } from "@/lib/server/request-info";
 import { requirePermission } from "@/lib/server/session";
 import type { Permission } from "@/lib/shared/permissions";
@@ -77,7 +76,8 @@ export async function saveInsurerAction(id: string | null, _prev: FormState, f: 
 export async function saveLineAction(id: string | null, _prev: FormState, f: FormData): Promise<FormState> {
   const a = await actor("documents.manage");
   return guard(async () => {
-    await saveLine({ name: text(f, "name"), description: optional(f, "description"), active: id ? checked(f, "active") : true }, a, id ?? undefined);
+    const keywords = text(f, "keywords").split(/[,;\n]/);
+    await saveLine({ name: text(f, "name"), description: optional(f, "description"), keywords, active: id ? checked(f, "active") : true }, a, id ?? undefined);
     revalidatePath("/biblioteca/catalogo");
     return { success: id ? "Ramo atualizado." : "Ramo cadastrado." };
   });
@@ -163,6 +163,21 @@ export async function uploadAction(documentId: string | null, _prev: FormState, 
   if (result.error || !versionId) return result;
   revalidatePath("/biblioteca");
   redirect(`/biblioteca/versoes/${versionId}?aviso=enviado`);
+}
+
+/** Qualquer funcionário anexa um PDF; ele fica aguardando o coordenador. */
+export async function submitPdfAction(_prev: FormState, f: FormData): Promise<FormState> {
+  const a = await actor("documents.submit");
+  return guard(async () => {
+    const r = await submitPdf(
+      { insurerId: text(f, "insurerId"), lineId: text(f, "lineId"), productName: optional(f, "productName"), notes: optional(f, "notes") },
+      await readFile(f),
+      a,
+    );
+    return {
+      success: `Recebido em "${r.documentTitle}". O sistema vai conferir e ler o arquivo; ele só passa a valer nas respostas depois que o coordenador aprovar.`,
+    };
+  });
 }
 
 export async function approveAction(versionId: string, _prev: FormState, f: FormData): Promise<FormState> {
@@ -284,29 +299,11 @@ export async function createSourcePageAction(_: FormState, form: FormData): Prom
   const a = await actor("documents.manage");
   let pageId = "";
   const result = await guard(async () => {
-    const created = await createSourcePage({ insurerId: text(form, "insurerId"), name: text(form, "name"), url: text(form, "url") }, a);
+    const created = await createSourcePage({ insurerId: text(form, "insurerId"), url: text(form, "url") }, a);
     pageId = created.pageId;
   });
   if (result.error) return result;
   redirect(`/biblioteca/fontes/${pageId}?aviso=criada`);
-}
-
-export async function addRuleAction(pageId: string, _: FormState, form: FormData): Promise<FormState> {
-  const a = await actor("documents.manage");
-  return guard(async () => {
-    await addRule(pageId, { documentId: text(form, "documentId"), linkFilter: text(form, "linkFilter") }, a);
-    revalidatePath(`/biblioteca/fontes/${pageId}`);
-    return { success: "Regra salva. PDFs novos com esse texto serão baixados como nova versão do documento." };
-  });
-}
-
-export async function removeRuleAction(ruleId: string, pageId: string): Promise<FormState> {
-  const a = await actor("documents.manage");
-  return guard(async () => {
-    await removeRule(ruleId, a);
-    revalidatePath(`/biblioteca/fontes/${pageId}`);
-    return { success: "Regra removida." };
-  });
 }
 
 export async function checkSourcePageAction(pageId: string): Promise<FormState> {
@@ -316,27 +313,30 @@ export async function checkSourcePageAction(pageId: string): Promise<FormState> 
     revalidatePath(`/biblioteca/fontes/${pageId}`);
     if (r.status === "erro") return { error: `Não foi possível ler a página: ${r.error}` };
     const parts = [`${r.totalLinks} PDF(s) na página.`];
-    parts.push(r.imported.length ? `${r.imported.length} versão(ões) nova(s) baixada(s), aguardando revisão.` : "Nenhuma versão nova para baixar.");
-    if (r.unmatched.length) parts.push(`${r.unmatched.length} PDF(s) novo(s) sem regra: veja a lista abaixo.`);
-    if (r.failures.length) parts.push(`${r.failures.length} falha(s) ao baixar.`);
+    parts.push(r.available.length ? `${r.available.length} PDF(s) novo(s) na lista, aguardando sua aprovação.` : "Nenhum PDF novo.");
+    if (r.changed.length) parts.push(`${r.changed.length} arquivo(s) alterado(s) no mesmo endereço: nova versão aguardando revisão.`);
+    if (r.failures.length) parts.push(`${r.failures.length} falha(s) ao conferir.`);
     return { success: parts.join(" ") };
   });
 }
 
-export async function importSourceLinkAction(linkId: string, pageId: string, _: FormState, form: FormData): Promise<FormState> {
-  const a = await actor("documents.manage");
+/** Lista de disponibilidade: cada PDF marcado leva o ramo e o produto escolhidos na linha. */
+export async function approveSourceLinksAction(pageId: string, _: FormState, form: FormData): Promise<FormState> {
+  const a = await actor("documents.approve");
   return guard(async () => {
-    const r = await importSourceLink(linkId, text(form, "documentId"), a);
+    const ids = form.getAll("sel").map(String);
+    if (text(form, "intent") === "ignorar") {
+      if (!ids.length) return { error: "Marque os PDFs que quer tirar da lista." };
+      for (const id of ids) await toggleIgnoreSourceLink(id, true, a);
+      revalidatePath(`/biblioteca/fontes/${pageId}`);
+      return { success: `${ids.length} PDF(s) tirado(s) da lista. Eles continuam em "Tirados da lista" e podem ser baixados depois.` };
+    }
+    const selections = ids.map((linkId) => ({ linkId, lineId: text(form, `line_${linkId}`), productName: optional(form, `product_${linkId}`) }));
+    const r = await approveSourceLinks(pageId, selections, a);
     revalidatePath(`/biblioteca/fontes/${pageId}`);
-    return { success: r.duplicate ? "Este arquivo já estava na biblioteca: nada foi duplicado." : "Baixado. A nova versão está sendo processada e ficará aguardando revisão." };
-  });
-}
-
-export async function ignoreSourceLinkAction(linkId: string, pageId: string): Promise<FormState> {
-  const a = await actor("documents.manage");
-  return guard(async () => {
-    await ignoreSourceLink(linkId, a);
-    revalidatePath(`/biblioteca/fontes/${pageId}`);
+    return {
+      success: `${r.queued} PDF(s) na fila de download. Depois de baixados e lidos, os que saírem sem ressalvas serão aprovados em seu nome; os demais ficam aguardando revisão.`,
+    };
   });
 }
 

@@ -3,6 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { answerFeedback, conversations, getDb, messages } from "@paluama/db";
 import { requirePermission } from "@/lib/server/session";
+import { reuseTeamAnswer } from "@/lib/server/team-answers";
 
 const RATINGS = ["util", "nao_util", "incorreta"] as const;
 
@@ -25,4 +26,24 @@ export async function saveFeedbackAction(messageId: string, rating: string, comm
       set: { rating: rating as (typeof RATINGS)[number], comment: comment.trim().slice(0, 2000) || null, createdAt: new Date() },
     });
   return { ok: true };
+}
+
+/** "Ver esta resposta" (sugestão de pergunta parecida): copia para o meu histórico, sem chamar a IA. */
+export async function reuseTeamAnswerAction(messageId: string) {
+  const user = await requirePermission("search.use");
+  const r = await reuseTeamAnswer(messageId, { id: user.id, role: user.role });
+  if ("error" in r) return { ok: false as const, error: r.error };
+  return {
+    ok: true as const,
+    result: {
+      messageId: r.messageId,
+      status: r.answer.status,
+      text: r.answer.text,
+      sources: r.answer.sources,
+      warnings: r.answer.warnings,
+      insurersWithoutDocuments: r.answer.insurersWithoutDocuments,
+      reused: { fromMessageId: messageId, answeredAt: r.answer.createdAt.toISOString() },
+    },
+    question: r.answer.question,
+  };
 }

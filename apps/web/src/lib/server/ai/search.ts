@@ -284,3 +284,18 @@ export async function hybridSearch({ question, filters, extraTerms = [], maxChun
     warnings,
   };
 }
+
+/**
+ * "Impressão digital" da biblioteca no escopo da consulta: muda quando uma versão é aprovada, rejeitada,
+ * vira histórico ou tem a vigência alterada. Uma resposta antiga só é reaproveitada com a mesma impressão.
+ */
+export async function scopeFingerprint(filters: ConsultFilters): Promise<string> {
+  const [row] = (
+    await getDb().execute<{ fp: string | null }>(sql`
+      select md5(coalesce(string_agg(dv.id::text || ':' || dv.validity_status || ':' || coalesce(dv.valid_from::text, '') || ':' ||
+        coalesce(dv.valid_until::text, '') || ':' || coalesce(dv.approved_at::text, ''), ',' order by dv.id), '')) as fp
+      from document_versions dv join documents d on d.id = dv.document_id
+      where ${baseFilters(filters, null)}`)
+  ).rows;
+  return row?.fp ?? "";
+}

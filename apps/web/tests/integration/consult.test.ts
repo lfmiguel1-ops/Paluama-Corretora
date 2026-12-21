@@ -133,7 +133,8 @@ describe("consulta com IA", () => {
     await getDb().insert(systemSettings).values({ key: "ai", value: { dailyQueriesPerUser: 1 } });
     setLlmForTests(fakeLlm(() => "Ver [T1].").gateway);
     await consult(admin.id, { question: "Cobre alagamento?", lineId: lib.lineId });
-    await expect(consult(admin.id, { question: "Cobre alagamento?", lineId: lib.lineId })).rejects.toBeInstanceOf(ConsultError);
+    // "Perguntar de novo à IA" (force): a mesma pergunta sem reaproveitamento conta no limite.
+    await expect(consult(admin.id, { question: "Cobre alagamento?", lineId: lib.lineId, force: true })).rejects.toBeInstanceOf(ConsultError);
     const saved = await getDb().select().from(messages).where(eq(messages.role, "assistant"));
     expect(saved).toHaveLength(1);
   });

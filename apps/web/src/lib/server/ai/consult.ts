@@ -19,7 +19,8 @@ import { writeAudit } from "../audit";
 import { validateCitations } from "./citations";
 import { AnswerInterruptedError, getLlm, type QueryAnalysis } from "./llm";
 import { buildUserMessage, citationLabel, SYSTEM_PROMPT } from "./prompt";
-import { hybridSearch, normalize, type RetrievedChunk } from "./search";
+import { copyAnswer, findExactAnswer, findSimilarAnswers, indexAnswer, normalizeQuestion, questionEmbedding, scopeKeyFor, type SimilarAnswer } from "./reuse";
+import { hybridSearch, normalize, scopeFingerprint, type RetrievedChunk } from "./search";
 import { estimateCostUsd, getAiSettings, isAiConfigured, type UsageRecord } from "./settings";
 
 /** Erro com mensagem pronta para o funcionário. */
@@ -39,6 +40,8 @@ export const consultInputSchema = z.object({
     .default(null)
     .transform((v) => v || null)
     .refine((v) => !v || (v >= "1990-01-01" && v <= "2100-12-31"), "Data da contratação fora do intervalo aceito."),
+  /** "Perguntar de novo à IA": ignora respostas anteriores e sugestões. */
+  force: z.boolean().default(false),
 });
 export type ConsultInput = z.input<typeof consultInputSchema>;
 
@@ -56,7 +59,11 @@ export type ConsultEvent =
       sources: SourceView[];
       warnings: string[];
       insurersWithoutDocuments: string[];
+      /** Resposta reaproveitada de uma consulta anterior da equipe (sem chamar a IA). */
+      reused?: { fromMessageId: string; answeredAt: string };
     }
+  /** Perguntas parecidas já respondidas: a IA NÃO foi chamada; o funcionário escolhe. */
+  | { type: "sugestoes"; items: SimilarAnswer[] }
   | { type: "erro"; message: string };
 
 export { AI_DISCLAIMER };
@@ -161,7 +168,6 @@ export async function runConsult(
   const settings = await getAiSettings();
   if (evaluation?.answerModel) settings.answerModel = evaluation.answerModel;
   const aiOn = isAiConfigured();
-  if (aiOn) await checkLimits(user.id, evaluation?.ignoreDailyLimit ? Number.MAX_SAFE_INTEGER : settings.dailyQueriesPerUser, settings.monthlyBudgetUsd);
 
   const filters: ConsultFilters = {
     lineId: input.lineId,
@@ -171,6 +177,48 @@ export async function runConsult(
     includeHistorical: input.includeHistorical,
     referenceDate: input.referenceDate,
   };
+
+  // 0. Reaproveitamento pela equipe (antes dos limites: reaproveitar não custa nada).
+  // A homologação nunca reaproveita nem é reaproveitada (compara modelos).
+  const reuse = evaluation
+    ? null
+    : { scopeKey: scopeKeyFor(filters), questionNorm: normalizeQuestion(input.question), fingerprint: await scopeFingerprint(filters), embedding: null as number[] | null };
+  if (reuse && !input.force) {
+    const exact = await findExactAnswer(reuse.scopeKey, reuse.questionNorm, reuse.fingerprint);
+    if (exact) {
+      const copied = await copyAnswer({ fromMessageId: exact.messageId, userId: user.id, question: input.question, filters, conversationTitle: input.question.slice(0, 160) });
+      if (copied) {
+        emit({ type: "inicio", conversationId: copied.conversationId });
+        const info = (copied.original.retrieval ?? {}) as Partial<RetrievalInfo>;
+        emit({
+          type: "fim",
+          messageId: copied.messageId,
+          status: copied.original.status as MessageStatus,
+          text: copied.original.content,
+          sources: copied.sources.map((s) => ({
+            label: s.citationLabel, versionId: s.versionId ?? "", insurerName: s.insurerName, productNames: s.productNames, documentTitle: s.documentTitle,
+            documentType: s.documentType, versionLabel: s.versionLabel, validityStatus: s.validityStatus as SourceView["validityStatus"], pageStart: s.pageStart,
+            pageEnd: s.pageEnd, printedPageStart: s.printedPageStart, sectionTitle: s.sectionTitle, excerpt: s.excerpt,
+          })),
+          warnings: info.warnings ?? [],
+          insurersWithoutDocuments: info.insurersWithoutDocuments ?? [],
+          reused: { fromMessageId: exact.messageId, answeredAt: exact.createdAt.toISOString() },
+        });
+        await writeAudit({ action: "ai.consult", actorUserId: user.id, targetType: "message", targetId: copied.messageId, details: { reusedFrom: exact.messageId } });
+        return;
+      }
+    }
+    if (aiOn) {
+      reuse.embedding = await questionEmbedding(input.question);
+      const similar = reuse.embedding ? await findSimilarAnswers(reuse.scopeKey, reuse.fingerprint, reuse.embedding) : [];
+      if (similar.length) {
+        emit({ type: "sugestoes", items: similar });
+        return;
+      }
+    }
+  }
+
+  if (aiOn) await checkLimits(user.id, evaluation?.ignoreDailyLimit ? Number.MAX_SAFE_INTEGER : settings.dailyQueriesPerUser, settings.monthlyBudgetUsd);
   const [conversation] = await db
     .insert(conversations)
     .values({ userId: user.id, title: input.question.slice(0, 160), lineId: input.lineId, filters })
@@ -325,7 +373,13 @@ export async function runConsult(
   }
   if (answer.stopReason === "max_tokens") retrieval.warnings.push("A resposta foi interrompida por ser longa demais.");
 
-  const messageId = await finish(checked.cited.length ? "concluida" : "sem_evidencia", checked.text, checked.cited, answer.usage.model);
+  const finalStatus: MessageStatus = checked.cited.length ? "concluida" : "sem_evidencia";
+  const messageId = await finish(finalStatus, checked.text, checked.cited, answer.usage.model);
   await logUsage(user.id, messageId, "resposta", answer.usage, "ok");
+  // Só respostas completas e com fontes entram no reaproveitamento da equipe.
+  if (reuse && finalStatus === "concluida" && answer.stopReason !== "max_tokens") {
+    reuse.embedding ??= await questionEmbedding(input.question);
+    await indexAnswer({ messageId, lineId: input.lineId, ...reuse }).catch((e) => console.error("[consulta] falha ao indexar a resposta", e));
+  }
   await writeAudit({ action: "ai.consult", actorUserId: user.id, targetType: "message", targetId: messageId, details: { chunks: search.chunks.length, cited: checked.cited.length } });
 }

@@ -46,7 +46,7 @@ export interface AnswerDetail {
   shareable: boolean;
 }
 
-async function loadAnswer(messageId: string): Promise<AnswerDetail | null> {
+export async function loadAnswer(messageId: string): Promise<AnswerDetail | null> {
   const db = getDb();
   const [row] = await db
     .select({

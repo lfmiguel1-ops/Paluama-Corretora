@@ -38,6 +38,9 @@ export type AuditAction =
   | "document.page_rule"
   | "document.page_check"
   | "document.page_import"
+  | "document.page_approve_list"
+  | "document.auto_approve"
+  | "document.submit"
   | "settings.update"
   | "settings.test_email";
 

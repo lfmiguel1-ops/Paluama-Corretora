@@ -15,6 +15,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { documentChunks, documentVersions, insuranceLines } from "./library";
@@ -94,6 +95,8 @@ export const messages = pgTable(
     model: text(),
     error: text(),
     retrieval: jsonb().$type<RetrievalInfo>(),
+    /** Resposta reaproveitada de uma consulta anterior (sem nova chamada à IA). */
+    reusedFromMessageId: uuid(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -212,5 +215,35 @@ export const emailDeliveryLogs = pgTable(
   (t) => [
     index("email_delivery_logs_user_idx").on(t.userId, t.createdAt),
     check("email_delivery_logs_status_check", sql`${t.status} in ('enviado','falhou')`),
+  ],
+);
+
+/**
+ * Índice das respostas que podem ser reaproveitadas por toda a equipe (sem o nome de quem perguntou).
+ * Uma resposta só é reaproveitada no mesmo escopo (ramo, seguradoras, modo, data da contratação) e se
+ * a biblioteca daquele escopo não mudou desde então (mesma "impressão digital" das versões aprovadas).
+ */
+export const answerIndex = pgTable(
+  "answer_index",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    messageId: uuid()
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    lineId: uuid().references(() => insuranceLines.id, { onDelete: "cascade" }),
+    /** Ramo + seguradoras + produto + modo + data/histórico, em texto. */
+    scopeKey: text().notNull(),
+    /** Pergunta sem acentos, maiúsculas e pontuação. */
+    questionNorm: text().notNull(),
+    questionEmbedding: vector({ dimensions: 768 }),
+    /** Impressão digital das versões aprovadas no escopo quando a resposta foi dada. */
+    fingerprint: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("answer_index_message_unique").on(t.messageId),
+    index("answer_index_scope_idx").on(t.scopeKey, t.questionNorm),
+    index("answer_index_line_idx").on(t.lineId, t.createdAt),
+    index("answer_index_embedding_idx").using("hnsw", t.questionEmbedding.op("vector_cosine_ops")),
   ],
 );

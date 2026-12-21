@@ -11,7 +11,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const items: NavItem[] = [
     { href: "/", label: "Nova consulta", section: "principal" },
     { href: "/historico", label: "Minhas consultas", section: "principal" },
+    { href: "/consultas", label: "Consultas da equipe", section: "principal" },
   ];
+  if (can(user.role, "documents.submit")) items.push({ href: "/anexar", label: "Anexar PDF", section: "principal" });
   if (can(user.role, "documents.manage")) {
     items.push({ href: "/biblioteca", label: "Documentos", section: "biblioteca" });
     items.push({ href: "/biblioteca/catalogo", label: "Catálogo", section: "biblioteca" });

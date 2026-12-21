@@ -1,0 +1,49 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { auditLogs, documentVersions, getDb } from "@paluama/db";
+import { saveInsurer, saveLine } from "@/lib/server/library/catalog";
+import { submitPdf, SUBMISSIONS_PER_DAY } from "@/lib/server/library/submissions";
+import { createActiveUser, seedAdmin } from "../helpers";
+import { fixtureFile } from "../library-fixtures";
+import { sentEmails } from "../setup";
+
+describe("funcionário anexa PDF", () => {
+  it("entra aguardando o coordenador, organizado em seguradora › ramo › produto; coordenadores avisados", async () => {
+    const admin = await seedAdmin();
+    const lineId = await saveLine({ name: "Residencial" }, admin);
+    const insurerId = await saveInsurer({ name: "Seguradora Alfa" }, admin);
+    const func = await createActiveUser(admin, { role: "funcionario", email: "func@paluama.com.br", name: "Fulana" });
+    const actor = { id: func.id, role: "funcionario" };
+    sentEmails.length = 0; // descarta o convite
+
+    const r = await submitPdf({ insurerId, lineId, productName: "Habitual", notes: "recebido do comercial" }, await fixtureFile("digital.pdf"), actor);
+    expect(r.documentTitle).toBe("Condições gerais — Habitual");
+    const [v] = await getDb().select().from(documentVersions).where(eq(documentVersions.id, r.versionId));
+    expect(v).toMatchObject({ approvalStatus: "aguardando_revisao", uploadedBy: func.id, preApprovedBy: null, sourceType: "upload" });
+    expect(v.notes).toContain("recebido do comercial");
+    expect(sentEmails.map((m) => m.to)).toEqual(["admin@paluama.com.br"]);
+    expect(sentEmails[0].text).toContain("Fulana anexou um PDF");
+    expect(sentEmails[0].text).toContain(`/biblioteca/versoes/${r.versionId}`);
+
+    // Sem produto: vai para o produto com o nome do ramo.
+    const second = await submitPdf({ insurerId, lineId }, await fixtureFile("digitalizado.pdf"), actor);
+    expect(second.documentTitle).toBe("Condições gerais — Residencial");
+
+    await expect(submitPdf({ insurerId, lineId }, await fixtureFile("digital.pdf"), actor)).rejects.toThrow("já está na biblioteca");
+    await expect(submitPdf({ insurerId, lineId }, await fixtureFile("nao-e-pdf.pdf"), actor)).rejects.toThrow("não é um PDF válido");
+    await expect(submitPdf({ insurerId: "", lineId }, await fixtureFile("ilegivel.pdf"), actor)).rejects.toThrow("Escolha a seguradora");
+  });
+
+  it("limite diário de envios por pessoa", async () => {
+    const admin = await seedAdmin();
+    const lineId = await saveLine({ name: "Residencial" }, admin);
+    const insurerId = await saveInsurer({ name: "Seguradora Alfa" }, admin);
+    await getDb().insert(auditLogs).values(Array.from({ length: SUBMISSIONS_PER_DAY }, () => ({ action: "document.submit", actorUserId: admin.id })));
+    await expect(submitPdf({ insurerId, lineId }, await fixtureFile("digital.pdf"), admin)).rejects.toThrow("Limite de 20 envios");
+  });
+
+  it("perfil sem permissão é recusado", async () => {
+    await seedAdmin();
+    await expect(submitPdf({ insurerId: "x", lineId: "y" }, { name: "a.pdf", bytes: new Uint8Array() }, { id: "00000000-0000-4000-8000-000000000000", role: "desconhecido" })).rejects.toThrow("permissão");
+  });
+});

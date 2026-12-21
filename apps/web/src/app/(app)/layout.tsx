@@ -16,12 +16,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/historico", label: "Minhas consultas", section: "principal" },
     { href: "/consultas", label: "Consultas da equipe", section: "principal" },
   ];
-  if (can(user.role, "documents.submit")) items.push({ href: "/anexar", label: "Anexar PDF", section: "principal" });
   if (can(user.role, "documents.manage")) {
     items.push({ href: "/biblioteca", label: "Documentos", section: "biblioteca" });
+    items.push({ href: "/anexar", label: "Anexar PDF", section: "biblioteca" });
     items.push({ href: "/biblioteca/catalogo", label: "Catálogo", section: "biblioteca" });
     items.push({ href: "/biblioteca/glossario", label: "Glossário", section: "biblioteca" });
     items.push({ href: "/biblioteca/fontes", label: "Páginas das seguradoras", section: "biblioteca" });
+  } else if (can(user.role, "documents.submit")) {
+    // Quem não vê a biblioteca (funcionário) encontra o envio de PDF no menu principal.
+    items.push({ href: "/anexar", label: "Anexar PDF", section: "principal" });
   }
   if (can(user.role, "users.manage")) items.push({ href: "/admin/usuarios", label: "Usuários", section: "administracao" });
   if (can(user.role, "reports.view")) items.push({ href: "/admin/relatorios", label: "Relatórios", section: "administracao" });

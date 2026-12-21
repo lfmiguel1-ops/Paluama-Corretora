@@ -11,11 +11,9 @@ export function NewPageForm({ insurers }: { insurers: Option[] }) {
   return (
     <ActionForm action={createSourcePageAction} submitLabel="Cadastrar e montar a lista" pendingLabel="Lendo a página…">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Field label="Seguradora" htmlFor="sp-insurer">
-          <Select id="sp-insurer" name="insurerId" required defaultValue="">
-            <option value="" disabled>Escolha…</option>
-            {insurers.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-          </Select>
+        <Field label="Seguradora" htmlFor="sp-insurer" hint="O nome conhecido (ex.: Porto Seguro). Se for nova, é cadastrada automaticamente.">
+          <Input id="sp-insurer" name="insurerName" required minLength={2} maxLength={120} list="sp-insurers" autoComplete="off" placeholder="Ex.: Porto Seguro" />
+          <datalist id="sp-insurers">{insurers.map((i) => <option key={i.id} value={i.name} />)}</datalist>
         </Field>
         <Field label="Endereço da página no site da seguradora" htmlFor="sp-url" hint="A página que lista os PDFs de condições gerais. Nada é baixado agora: o sistema só monta a lista para você aprovar.">
           <Input id="sp-url" name="url" type="url" required placeholder="https://www.seguradora.com.br/condicoes-gerais/seguro-residencial" />

@@ -81,7 +81,7 @@ test("funcionário anexa um PDF, que fica aguardando o coordenador", async ({ pa
   await login(page, "bruno@paluama.com.br", "Bruno senha forte 77");
   await page.getByRole("link", { name: "Anexar PDF" }).click();
   await expect(page.getByRole("heading", { name: "Anexar PDF", level: 1 })).toBeVisible();
-  await page.getByLabel("Seguradora", { exact: true }).selectOption({ label: "Seguradora Exemplo" });
+  await page.getByLabel("Seguradora", { exact: true }).fill("Seguradora Exemplo");
   await page.getByLabel("Ramo", { exact: true }).selectOption({ label: "Empresarial" });
   await page.getByLabel("Produto (se souber)").fill("Empresa Total");
   await page.getByLabel(/Arquivo PDF/).setInputFiles(path.join(fixtures, "ilegivel.pdf"));

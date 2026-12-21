@@ -15,6 +15,9 @@
 - Toda segunda, PDFs novos entram na lista e a equipe recebe e-mail; nada novo é baixado sem aprovação.
 
 ### Adicionado
+- Seguradora informada só pelo **nome público** nas Páginas das seguradoras e no Anexar PDF: se ainda
+  não existir, é cadastrada automaticamente (razão social e demais dados são opcionais, no Catálogo).
+  Menu **Anexar PDF** junto de Documentos, na Biblioteca (funcionários continuam vendo no menu principal).
 - Ajustes feitos pela TI direto no servidor, agora no código oficial e configuráveis pelo `.env`:
   `TRUSTED_ORIGINS` (outros endereços aceitos pelo login, ex.: Tailscale), `CADDY_BIND_IP`
   (endereço de rede em que o Caddy responde) e telas de login/área interna sempre geradas na hora.

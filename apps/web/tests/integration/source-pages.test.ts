@@ -4,7 +4,7 @@ import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { documentVersions, getDb, sourcePageLinks } from "@paluama/db";
+import { documentVersions, getDb, insurers, sourcePageLinks, sourcePages } from "@paluama/db";
 import { downloadQueuedLinks } from "@paluama/core/page-watch";
 import { saveInsurer, saveLine } from "@/lib/server/library/catalog";
 import {
@@ -53,9 +53,22 @@ async function setup() {
 }
 
 describe("páginas das seguradoras (tela do coordenador)", () => {
+  it("seguradora informada só pelo nome: nova é cadastrada na hora; nome parecido reaproveita a existente", async () => {
+    const { admin, insurerId } = await setup();
+    const a = await createSourcePage({ insurerName: "  seguradora   SIMULADA ", url: `${base}/condicoes/seguro-residencial` }, admin);
+    const b = await createSourcePage({ insurerName: "Seguradora Nova Ltda", url: `${base}/condicoes/outra` }, admin);
+    const pages = await getDb().select().from(sourcePages);
+    expect(pages.find((p) => p.id === a.pageId)?.insurerId).toBe(insurerId);
+    const nova = await getDb().select().from(insurers).where(eq(insurers.name, "Seguradora Nova Ltda"));
+    expect(nova).toHaveLength(1);
+    expect(nova[0].legalName).toBeNull();
+    expect(pages.find((p) => p.id === b.pageId)?.insurerId).toBe(nova[0].id);
+    await expect(createSourcePage({ insurerName: " ", url: `${base}/condicoes/terceira` }, admin)).rejects.toThrow("Informe o nome da seguradora");
+  });
+
   it("cadastro só com seguradora e endereço: monta a lista classificada, sem baixar", async () => {
-    const { admin, insurerId, lineId } = await setup();
-    const { pageId, first } = await createSourcePage({ insurerId, url: `${base}/condicoes/seguro-residencial` }, admin);
+    const { admin, lineId } = await setup();
+    const { pageId, first } = await createSourcePage({ insurerName: "Seguradora Simulada", url: `${base}/condicoes/seguro-residencial` }, admin);
     expect(first).toMatchObject({ baseline: true, totalLinks: 4 });
     const detail = (await getSourcePage(pageId))!;
     expect(detail.page.name).toBe("Seguro residencial");
@@ -69,8 +82,8 @@ describe("páginas das seguradoras (tela do coordenador)", () => {
   });
 
   it("aprovar a lista: baixa só os marcados; nunca os com mais de 5 anos; ignorar tira da lista", async () => {
-    const { admin, insurerId, lineId } = await setup();
-    const { pageId } = await createSourcePage({ insurerId, url: `${base}/condicoes/seguro-residencial` }, admin);
+    const { admin, lineId } = await setup();
+    const { pageId } = await createSourcePage({ insurerName: "Seguradora Simulada", url: `${base}/condicoes/seguro-residencial` }, admin);
     const detail = (await getSourcePage(pageId))!;
     const byFile = Object.fromEntries(detail.links.map((l) => [l.url.split("/").pop(), l]));
     await expect(approveSourceLinks(pageId, [{ linkId: byFile["cg-resid-facil-2019-01-10.pdf"].id, lineId }], admin)).rejects.toThrow("mais de 5 anos");
@@ -85,10 +98,10 @@ describe("páginas das seguradoras (tela do coordenador)", () => {
   });
 
   it("endereço repetido ou interno recusado; funcionário não acessa nem aprova a lista", async () => {
-    const { admin, insurerId, lineId } = await setup();
-    const { pageId } = await createSourcePage({ insurerId, url: `${base}/condicoes/seguro-residencial` }, admin);
-    await expect(createSourcePage({ insurerId, url: `${base}/condicoes/seguro-residencial` }, admin)).rejects.toThrow("já está cadastrada");
-    await expect(createSourcePage({ insurerId, url: "http://192.168.0.10/condicoes" }, admin)).rejects.toThrow();
+    const { admin, lineId } = await setup();
+    const { pageId } = await createSourcePage({ insurerName: "Seguradora Simulada", url: `${base}/condicoes/seguro-residencial` }, admin);
+    await expect(createSourcePage({ insurerName: "Seguradora Simulada", url: `${base}/condicoes/seguro-residencial` }, admin)).rejects.toThrow("já está cadastrada");
+    await expect(createSourcePage({ insurerName: "Seguradora Simulada", url: "http://192.168.0.10/condicoes" }, admin)).rejects.toThrow();
     const func = await createActiveUser(admin, { role: "funcionario" });
     await expect(checkSourcePageNow(pageId, { id: func.id, role: func.role })).rejects.toThrow("permissão");
     const [link] = await getDb().select().from(sourcePageLinks).where(eq(sourcePageLinks.pageId, pageId));

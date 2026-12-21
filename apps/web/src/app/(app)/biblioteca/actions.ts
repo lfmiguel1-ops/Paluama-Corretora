@@ -170,7 +170,7 @@ export async function submitPdfAction(_prev: FormState, f: FormData): Promise<Fo
   const a = await actor("documents.submit");
   return guard(async () => {
     const r = await submitPdf(
-      { insurerId: text(f, "insurerId"), lineId: text(f, "lineId"), productName: optional(f, "productName"), notes: optional(f, "notes") },
+      { insurerName: text(f, "insurerName"), lineId: text(f, "lineId"), productName: optional(f, "productName"), notes: optional(f, "notes") },
       await readFile(f),
       a,
     );
@@ -299,7 +299,7 @@ export async function createSourcePageAction(_: FormState, form: FormData): Prom
   const a = await actor("documents.manage");
   let pageId = "";
   const result = await guard(async () => {
-    const created = await createSourcePage({ insurerId: text(form, "insurerId"), url: text(form, "url") }, a);
+    const created = await createSourcePage({ insurerName: text(form, "insurerName"), url: text(form, "url") }, a);
     pageId = created.pageId;
   });
   if (result.error) return result;

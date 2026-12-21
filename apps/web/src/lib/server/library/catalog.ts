@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, insuranceLines, insuranceModalities, insuranceProducts, insurers } from "@paluama/db";
 import { writeAudit } from "../audit";
@@ -57,6 +57,40 @@ export async function saveInsurer(input: InsurerInput, actor: LibraryActor, id?:
   } catch (error) {
     if (isUniqueViolation(error)) throw new LibraryError(`Já existe uma seguradora chamada "${data.name}".`);
     throw error;
+  }
+}
+
+/** Nome comparável: sem acentos, minúsculo, espaços únicos ("Porto  Seguro" = "porto seguro"). */
+function comparableName(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Seguradora pelo nome público. Se ainda não existir, é cadastrada na hora (só com o nome; razão social
+ * e demais dados são opcionais e podem ser completados depois no Catálogo).
+ */
+export async function insurerByName(rawName: unknown, actor: LibraryActor) {
+  const nameText = typeof rawName === "string" ? rawName.replace(/\s+/g, " ").trim() : "";
+  if (nameText.length < 2) throw new LibraryError("Informe o nome da seguradora.");
+  if (nameText.length > 120) throw new LibraryError("Nome da seguradora muito longo.");
+  const db = getDb();
+  const wanted = comparableName(nameText);
+  const all = await db.select({ id: insurers.id, name: insurers.name, active: insurers.active }).from(insurers);
+  const found = all.find((i) => comparableName(i.name) === wanted);
+  if (found) {
+    if (!found.active) throw new LibraryError(`A seguradora "${found.name}" está desativada no Catálogo.`);
+    return { id: found.id, name: found.name, created: false };
+  }
+  try {
+    const [row] = await db.insert(insurers).values({ name: nameText }).returning({ id: insurers.id });
+    await audit(actor, "catalog.create", "insurer", row.id, { name: nameText, automatico: true });
+    return { id: row.id, name: nameText, created: true };
+  } catch (error) {
+    // Cadastrada ao mesmo tempo por outra pessoa: usa a existente.
+    if (!isUniqueViolation(error)) throw error;
+    const again = await db.query.insurers.findFirst({ where: sql`lower(${insurers.name}) = lower(${nameText})` });
+    if (!again) throw error;
+    return { id: again.id, name: again.name, created: false };
   }
 }
 

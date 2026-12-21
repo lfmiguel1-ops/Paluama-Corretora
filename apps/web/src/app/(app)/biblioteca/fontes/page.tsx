@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Alert, Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, PageHeader } from "@/components/ui";
 import { catalogOptions } from "@/lib/server/library/catalog";
 import { listSourcePages } from "@/lib/server/library/source-pages";
 import { requirePermission } from "@/lib/server/session";
@@ -62,7 +62,7 @@ export default async function SourcePagesPage() {
           )}
         </Card>
         <Card title="Cadastrar página" description="Use a página do site da seguradora que lista as condições gerais (inclusive as anteriores). Uma seguradora pode ter várias páginas (uma por ramo, por exemplo).">
-          {options.insurers.length ? <NewPageForm insurers={options.insurers} /> : <Alert tone="info">Cadastre a seguradora no Catálogo primeiro.</Alert>}
+          <NewPageForm insurers={options.insurers} />
         </Card>
       </div>
     </>

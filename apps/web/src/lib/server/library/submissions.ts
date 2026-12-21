@@ -1,13 +1,14 @@
 import "server-only";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { auditLogs, documentVersions, getDb, insuranceLines, insurers, users } from "@paluama/db";
+import { auditLogs, documentVersions, getDb, insuranceLines, users } from "@paluama/db";
 import { documentFor } from "@paluama/core/page-watch";
 import { enqueueProcessing } from "@paluama/core/queue";
 import { saveOriginal, sha256 } from "@paluama/core/storage";
 import { writeAudit } from "../audit";
 import { sendEmail } from "../email";
 import { env } from "../env";
+import { insurerByName } from "./catalog";
 import { assertCan, LibraryError, optionalText, parseOrThrow, type LibraryActor } from "./common";
 import { assertNotDuplicate, validatePdfUpload, type UploadedFile } from "./documents";
 
@@ -17,7 +18,6 @@ import { assertNotDuplicate, validatePdfUpload, type UploadedFile } from "./docu
  */
 
 const submitSchema = z.object({
-  insurerId: z.uuid("Escolha a seguradora."),
   lineId: z.uuid("Escolha o ramo."),
   productName: optionalText(80, "Produto"),
   notes: optionalText(500, "Observação"),
@@ -26,16 +26,12 @@ const submitSchema = z.object({
 /** Limite por pessoa, para evitar envio em massa por engano. */
 export const SUBMISSIONS_PER_DAY = 20;
 
-export async function submitPdf(input: z.input<typeof submitSchema>, file: UploadedFile, actor: LibraryActor) {
+export async function submitPdf(input: z.input<typeof submitSchema> & { insurerName?: unknown }, file: UploadedFile, actor: LibraryActor) {
   assertCan(actor, "documents.submit");
   const data = parseOrThrow(submitSchema, input);
   validatePdfUpload(file);
   const db = getDb();
-  const [insurer, line] = await Promise.all([
-    db.query.insurers.findFirst({ where: eq(insurers.id, data.insurerId) }),
-    db.query.insuranceLines.findFirst({ where: eq(insuranceLines.id, data.lineId) }),
-  ]);
-  if (!insurer?.active) throw new LibraryError("Seguradora não encontrada.");
+  const line = await db.query.insuranceLines.findFirst({ where: eq(insuranceLines.id, data.lineId) });
   if (!line?.active) throw new LibraryError("Ramo não encontrado.");
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -45,6 +41,8 @@ export async function submitPdf(input: z.input<typeof submitSchema>, file: Uploa
 
   const hash = sha256(file.bytes);
   await assertNotDuplicate(hash);
+  // Seguradora pelo nome público; se ainda não existir, é cadastrada automaticamente.
+  const insurer = await insurerByName(input.insurerName, actor);
   const doc = await documentFor(insurer.id, line.id, data.productName || line.name, actor.id);
   const storageKey = await saveOriginal(file.bytes, hash);
   const label = file.name.replace(/\.pdf$/i, "").replace(/[_]+/g, " ").trim().slice(0, 60) || "Enviado por funcionário";

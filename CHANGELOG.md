@@ -15,6 +15,9 @@
 - Toda segunda, PDFs novos entram na lista e a equipe recebe e-mail; nada novo é baixado sem aprovação.
 
 ### Adicionado
+- Ajustes feitos pela TI direto no servidor, agora no código oficial e configuráveis pelo `.env`:
+  `TRUSTED_ORIGINS` (outros endereços aceitos pelo login, ex.: Tailscale), `CADDY_BIND_IP`
+  (endereço de rede em que o Caddy responde) e telas de login/área interna sempre geradas na hora.
 - **Anexar PDF** (qualquer funcionário): o arquivo fica aguardando o coordenador, que recebe e-mail.
   Limite de 20 envios por pessoa por dia.
 - **Reaproveitamento de respostas pela equipe**: mesma pergunta, mesmo escopo e biblioteca sem mudanças →

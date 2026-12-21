@@ -4,6 +4,9 @@ import { can, ROLE_LABELS } from "@/lib/shared/permissions";
 import { signOutAction } from "./actions";
 import { Navigation, type NavItem } from "./navigation";
 
+// Sempre gerada na hora (depende de quem está logado).
+export const dynamic = "force-dynamic";
+
 /** Estrutura das telas internas. Toda página aqui exige login (verificado no servidor). */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();

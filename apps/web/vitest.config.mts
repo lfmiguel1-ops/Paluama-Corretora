@@ -16,6 +16,8 @@ export default defineConfig({
         process.env.TEST_DATABASE_URL ?? "postgres://paluama:dev_local_only@localhost:5432/paluama_test",
       BETTER_AUTH_SECRET: "segredo-apenas-para-testes-automatizados-0123456789",
       APP_URL: "http://localhost:3000",
+      // Segundo endereço de acesso (como o do Tailscale no servidor).
+      TRUSTED_ORIGINS: "https://acesso-interno.example",
       STORAGE_DIR: path.join(os.tmpdir(), "paluama-testes-web-armazenamento"),
       MODEL_CACHE_DIR: process.env.MODEL_CACHE_DIR ?? path.resolve(import.meta.dirname, "../../.cache-modelos"),
       // Servidor "de seguradora" simulado nos testes de importação por URL (só vale com NODE_ENV=test).

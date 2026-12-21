@@ -95,6 +95,16 @@ Nginx → `infra/nginx.conf.example`; Apache → `infra/apache.conf.example`. Ce
 docker compose up -d --build
 ```
 
+**Acesso por outro endereço (ex.: Tailscale).** Se o sistema também for aberto por um segundo
+endereço, informe-o no `.env` para o login aceitá-lo (senão aparece "Ação não permitida"):
+
+```bash
+TRUSTED_ORIGINS=https://paluama-server.SEU-TAILNET.ts.net
+```
+
+Para o Caddy responder só num endereço de rede do servidor (ex.: a rede interna, deixando a
+porta 443 do Tailscale livre), use `CADDY_BIND_IP=192.168.x.x`. Vazio = todos os endereços.
+
 Em ambos os casos o banco não fica acessível pela internet e a aplicação escuta só em `127.0.0.1:3000`.
 
 ## 5. Criar o primeiro administrador

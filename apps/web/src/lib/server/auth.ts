@@ -74,6 +74,7 @@ function createAuth() {
   return betterAuth({
     appName: "Central de Inteligência em Seguros Paluama",
     baseURL: e.APP_URL,
+    trustedOrigins: [e.APP_URL, ...e.TRUSTED_ORIGINS],
     secret: e.BETTER_AUTH_SECRET,
     database: drizzleAdapter(getDb(), { provider: "pg", schema, usePlural: true }),
     telemetry: { enabled: false },

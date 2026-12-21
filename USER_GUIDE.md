@@ -65,6 +65,24 @@ Abaixo de cada resposta:
 O menu **Minhas consultas** guarda o seu histórico (só você vê). Abra uma consulta para copiar, enviar,
 compartilhar ou imprimir de novo.
 
+### Respostas já dadas à equipe (sem custo)
+
+- Se alguém da equipe já fez **a mesma pergunta**, com os mesmos filtros (ramo, seguradoras, produto,
+  tipo de consulta e data), e os documentos aprovados **não mudaram** desde então, a resposta aparece na
+  hora, com o aviso **"Resposta reaproveitada"**, sem custo de IA. Se preferir uma resposta nova, clique
+  em **Perguntar de novo à IA**.
+- Se houver **pergunta parecida** já respondida, o sistema mostra as sugestões antes de chamar a IA:
+  **Ver esta resposta** (sem custo) ou **Perguntar à IA mesmo assim**.
+- O menu **Consultas da equipe** lista as respostas completas (com fontes) já dadas, **sem o nome de quem
+  perguntou**, com filtros por ramo, seguradora, palavras e período. Ao abrir uma, o sistema avisa se a
+  biblioteca mudou desde então; use **Fazer esta pergunta na consulta** para repetir com os mesmos filtros.
+
+### Anexar PDF
+
+Recebeu condições gerais que não estão no site da seguradora? Use o menu **Anexar PDF**: escolha a
+seguradora e o ramo, informe o produto (se souber) e envie o arquivo. O coordenador confere antes de o
+documento valer nas respostas.
+
 ### Dicas
 
 - Use os termos que estão nas condições gerais (ex.: "alagamento", "danos elétricos", "franquia").

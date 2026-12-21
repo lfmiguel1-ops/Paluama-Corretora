@@ -15,8 +15,9 @@ app/worker ──▶ sites públicos das seguradoras (importação por URL, com 
 ```
 
 Tarefas agendadas do worker (fuso de São Paulo): leitura das páginas das seguradoras e verificação das
-origens monitoradas (segunda, 6h; PDFs novos que batem com as regras são baixados e ficam aguardando
-revisão; aviso por e-mail via `@paluama/core/mailer`) e
+origens monitoradas (segunda, 6h; PDFs novos entram na lista de disponibilidade e a equipe é avisada por
+e-mail via `@paluama/core/mailer`; nada é baixado sem aprovação), download dos PDFs aprovados na lista
+(fila `baixar-pdfs-aprovados`, com aprovação automática após a leitura quando o resultado é "apto") e
 limpeza conforme os prazos de guarda (todo dia, 3h30).
 
 - **Uma aplicação web** (`apps/web`) entrega as telas e a API. Roda como servidor Node.js

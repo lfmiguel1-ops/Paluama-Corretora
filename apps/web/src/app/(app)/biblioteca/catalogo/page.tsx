@@ -97,6 +97,7 @@ async function LinesTab() {
                 <p className="font-medium">{l.name}</p>
                 <Status active={l.active} />
               </div>
+              {l.keywords.length ? <p className="mt-1 text-xs text-muted">Palavras-chave: {l.keywords.join(", ")}</p> : null}
               <p className="mt-1 text-xs text-muted">
                 Modalidades: {l.modalities.length ? l.modalities.map((m) => m.name + (m.active ? "" : " (inativa)")).join(", ") : "nenhuma"}
               </p>

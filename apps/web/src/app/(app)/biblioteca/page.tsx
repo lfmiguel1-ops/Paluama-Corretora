@@ -44,7 +44,7 @@ export default async function LibraryPage({
             Atualizações nas páginas das seguradoras:{" "}
             {alerts.aguardando ? `${alerts.aguardando} versão(ões) baixada(s) aguardando revisão` : ""}
             {alerts.aguardando && alerts.novos ? "; " : ""}
-            {alerts.novos ? `${alerts.novos} PDF(s) novo(s) sem regra` : ""}.{" "}
+            {alerts.novos ? `${alerts.novos} PDF(s) novo(s) aguardando aprovação na lista` : ""}.{" "}
             <Link href="/biblioteca/fontes" className="font-medium underline">Ver páginas das seguradoras</Link>
           </Alert>
         </div>

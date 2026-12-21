@@ -2,7 +2,27 @@
 
 ## [0.7.0] — Etapa 7: Homologação (em andamento)
 
+### Alterado (catálogo automático e reaproveitamento — aprovado em 21/12/2026)
+- **Páginas das seguradoras viram catálogo automático**: o coordenador informa só a seguradora e o
+  endereço. O sistema lê a página sem baixar nada e lista cada PDF com **ramo** (palavras-chave por ramo,
+  editáveis no Catálogo), **produto** e **data** (lidos do nome do arquivo). Vêm marcadas só as versões
+  atuais de cada produto; PDFs com **mais de 5 anos nunca são baixados**; sem data → desmarcado com aviso;
+  sem ramo → "a classificar". Só depois da aprovação da lista os PDFs são baixados (fila do worker) e
+  organizados em seguradora › ramo › produto. Testado com os nomes reais da página residencial da Porto.
+- **Aprovação automática**: PDF baixado pela lista e lido sem ressalvas ("Apto") é aprovado em nome de
+  quem aprovou a lista (a mais recente fica vigente e encerra a anterior; versão antiga escolhida à mão
+  entra como histórico). Com ressalvas, fica aguardando revisão. Substitui as **regras** por página.
+- Toda segunda, PDFs novos entram na lista e a equipe recebe e-mail; nada novo é baixado sem aprovação.
+
 ### Adicionado
+- **Anexar PDF** (qualquer funcionário): o arquivo fica aguardando o coordenador, que recebe e-mail.
+  Limite de 20 envios por pessoa por dia.
+- **Reaproveitamento de respostas pela equipe**: mesma pergunta, mesmo escopo e biblioteca sem mudanças →
+  a resposta anterior aparece na hora, **sem custo de IA** (botão "Perguntar de novo à IA" sempre
+  disponível). Perguntas parecidas (por significado) são sugeridas antes de chamar a IA. Nova tela
+  **Consultas da equipe**, com filtros e sem o nome de quem perguntou.
+- Testes: classificação (32, com nomes reais da Porto), lista/download/aprovação automática (11),
+  reaproveitamento (6), envio por funcionário (3) e 4 no navegador.
 - **Pesquisa pela data da contratação/renovação da apólice** (campo opcional na consulta): cada documento
   é consultado só na versão vigente naquela data, inclusive versões já históricas; aviso quando a
   biblioteca não tem a versão da época (sem responder com outra) e quando há versões sem datas.
@@ -52,6 +72,8 @@
   descartado com aviso; durante a geração aparece "as referências são conferidas ao final".
 - **Custo da IA**: a consulta não começa se o custo estimado passar do teto mensal; o consumo de
   respostas interrompidas passa a ser registrado (sem contar no limite diário do funcionário).
+- **Instalação nova**: o worker cria a pasta dos PDFs ao conferir o disco (antes ficava "unhealthy" até o
+  primeiro envio).
 - **E-mail**: criptografia (STARTTLS) passa a ser exigida na porta 587 (`SMTP_REQUIRE_TLS`, padrão `true`).
 
 ## [0.6.0] — Etapa 6: Administração — 2026-11-15
@@ -178,6 +200,7 @@
 | Teste de envio real de e-mail (convites e respostas; hoje testado com servidor SMTP de teste). Enquanto isso, o painel mostra o link do convite para entrega manual | Dados do SMTP corporativo (ainda não disponíveis) |
 | CSP com *nonce* (remover `'unsafe-inline'`) | Etapa 7 |
 | Ver a importação por URL funcionando com os sites reais das seguradoras | Etapa 7, com endereços reais |
+| Conferir a classificação automática (ramo, produto e data) com as páginas reais de cada seguradora; ajustar as palavras-chave dos ramos | Servidor no ar e lista de seguradoras/ramos |
 | Testar o OCR com PDFs reais das seguradoras (hoje com amostras fictícias) | Amostra de 10 a 20 PDFs reais |
 | Testar respostas reais do Claude (os testes automáticos usam IA simulada) | Chave da API configurada no servidor |
 | Comparar o modelo gratuito com o Voyage AI | Homologação, com documentos e perguntas reais |

@@ -9,6 +9,8 @@ export const PROCESS_DOCUMENT_QUEUE = "processar-documento";
 export const CHECK_SOURCES_QUEUE = "verificar-fontes";
 /** Limpeza diária conforme o prazo de guarda configurado. */
 export const RETENTION_QUEUE = "limpeza-retencao";
+/** Download dos PDFs aprovados na lista de disponibilidade das páginas das seguradoras. */
+export const DOWNLOAD_LINKS_QUEUE = "baixar-pdfs-aprovados";
 
 export interface ProcessDocumentJob {
   versionId: string;
@@ -37,6 +39,7 @@ async function createBoss(role: Role): Promise<PgBoss> {
     // Um PDF grande digitalizado pode levar vários minutos de OCR.
     expireInSeconds: 60 * 60,
   });
+  await boss.createQueue(DOWNLOAD_LINKS_QUEUE, { retryLimit: 2, retryDelay: 120, expireInSeconds: 2 * 60 * 60 });
   return boss;
 }
 
@@ -54,6 +57,12 @@ export async function enqueueProcessing(versionId: string): Promise<void> {
   await boss.send(PROCESS_DOCUMENT_QUEUE, { versionId } satisfies ProcessDocumentJob, {
     singletonKey: versionId,
   });
+}
+
+/** Pede o download dos PDFs aprovados na lista (um único trabalho de cada vez). */
+export async function enqueueLinkDownloads(): Promise<void> {
+  const boss = await getBoss("web");
+  await boss.send(DOWNLOAD_LINKS_QUEUE, {});
 }
 
 export async function stopBoss(): Promise<void> {

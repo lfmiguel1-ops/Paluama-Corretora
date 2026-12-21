@@ -43,19 +43,29 @@ grave). Atenção especial a tabelas, valores em R$ e percentuais.
 
 Só versões **aprovadas** são usadas nas consultas.
 
-**Páginas das seguradoras (atualizações automáticas)** — em Biblioteca › Páginas das seguradoras,
-cadastre a página do site da seguradora que lista as condições gerais (ex.: a página de documentos da
-Allianz, que tem as atuais e as anteriores). Na primeira leitura, os PDFs que já estão lá ficam
-guardados como referência e **nada é baixado**. Depois crie as **regras**: qual documento recebe os PDFs
-novos cujo texto do link ou nome do arquivo contém certas palavras (ex.: "condições gerais auto";
-na Porto, "essencial"). Toda segunda-feira às 6h o sistema lê as páginas:
-- PDF novo que bate com uma regra é **baixado e vira nova versão "aguardando revisão"**; a equipe
-  (administradores e gestores) recebe e-mail e a Biblioteca mostra um aviso. **Ele só entra nas
-  respostas depois que você revisar e aprovar.**
-- PDF novo sem regra aparece na lista "PDFs novos sem regra": baixe para um documento ou ignore.
-- PDFs já baixados são conferidos sem baixar de novo (o site informa se mudou).
-Para o sinistro, abra "Já estavam na página no cadastro" e baixe as versões antigas que interessam,
-informando as datas de vigência na aprovação.
+**Páginas das seguradoras (catálogo automático)** — em Biblioteca › Páginas das seguradoras, informe só
+a **seguradora** e o **endereço da página** que lista as condições gerais (ex.: a página do seguro
+residencial da Porto). O sistema lê a página **sem baixar nada** e monta a **lista de disponibilidade**:
+cada PDF com **ramo**, **produto** e **data**, lidos do nome do arquivo.
+- Vêm **marcadas só as versões atuais** de cada produto. Versões anteriores de até 5 anos podem ser
+  marcadas à mão (ex.: sinistro de apólice antiga).
+- PDFs com **mais de 5 anos** só aparecem listados e **nunca são baixados**.
+- PDFs **sem data** no nome vêm desmarcados, com aviso: confira antes de marcar.
+- PDF sem ramo identificado aparece como **"A classificar"**: escolha o ramo na linha. Se o ramo não
+  existir, cadastre-o no Catálogo com as **palavras que o identificam** no nome dos arquivos
+  (ex.: Residencial → resid, residencia). Confira e corrija também o nome do produto, se precisar.
+- Manuais, formulários e outros PDFs que não são condições gerais: marque e use **Tirar marcados da lista**.
+- Clique em **Aprovar e baixar os marcados**. Os PDFs são baixados, guardados em seguradora › ramo ›
+  produto e lidos. Os que saírem **"Apto" (sem ressalvas) são aprovados em seu nome** e passam a valer
+  nas respostas (a mais recente fica vigente e encerra a anterior na véspera; uma versão antiga escolhida
+  à mão entra como histórico). Os que tiverem ressalvas ficam **aguardando revisão**, como um envio comum.
+- Toda **segunda-feira às 6h** a página é relida: PDFs novos entram na lista e administradores e gestores
+  recebem e-mail. **Nada novo é baixado sem a sua aprovação na lista.** PDFs já baixados que mudarem no
+  mesmo endereço viram nova versão aguardando revisão.
+
+**PDF anexado por funcionário** — qualquer funcionário pode anexar um PDF pelo menu **Anexar PDF**
+(ex.: condições recebidas do comercial da seguradora). Você recebe um e-mail; o arquivo fica
+**aguardando revisão** e só vale nas respostas depois da sua aprovação (até 20 envios por pessoa por dia).
 
 **6. Glossário** (Biblioteca › Glossário): ligue palavras do dia a dia aos termos das condições gerais
 (ex.: *enchente* → alagamento, inundação, danos por água). Isso ajuda a busca a encontrar os trechos certos.

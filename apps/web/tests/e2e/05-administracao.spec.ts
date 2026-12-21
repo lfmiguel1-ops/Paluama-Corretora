@@ -60,9 +60,8 @@ test("gestor acessa as páginas das seguradoras; endereço interno é recusado",
   await page.getByRole("link", { name: "Páginas das seguradoras" }).click();
   await expect(page.getByRole("heading", { name: "Páginas das seguradoras", level: 1 })).toBeVisible();
   await page.getByLabel("Seguradora", { exact: true }).selectOption({ label: "Seguradora Exemplo" });
-  await page.getByLabel("Nome da página").fill("Condições gerais — teste");
   await page.getByLabel("Endereço da página no site da seguradora").fill("http://192.168.0.10/condicoes");
-  await page.getByRole("button", { name: "Cadastrar e fazer a primeira leitura" }).click();
+  await page.getByRole("button", { name: "Cadastrar e montar a lista" }).click();
   await expect(page.getByText("Endereços internos ou reservados não são permitidos.")).toBeVisible();
   await shot(page, "22-paginas-seguradoras");
 });

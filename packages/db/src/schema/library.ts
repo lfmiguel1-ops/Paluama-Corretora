@@ -67,6 +67,11 @@ export const insuranceLines = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     name: text().notNull(),
     description: text(),
+    /**
+     * Palavras que identificam o ramo no nome dos PDFs das seguradoras (além do próprio nome do ramo).
+     * Ex.: Residencial → resid, residencia. Usadas para classificar os PDFs das páginas das seguradoras.
+     */
+    keywords: text().array().notNull().default(sql`'{}'::text[]`),
     active: boolean().notNull().default(true),
     ...timestamps,
   },
@@ -231,6 +236,12 @@ export const documentVersions = pgTable(
     validityStatus: text().$type<ValidityStatus>().notNull().default("nao_confirmada"),
     notes: text(),
     uploadedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    /**
+     * Quem aprovou o download na lista de disponibilidade da página da seguradora. Se a leitura do PDF
+     * terminar sem ressalvas, a versão é aprovada em nome dessa pessoa; senão, fica para revisão.
+     */
+    preApprovedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    preApprovedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -417,7 +428,12 @@ export const sourcePageRules = pgTable(
   (t) => [uniqueIndex("source_page_rules_page_document_unique").on(t.pageId, t.documentId)],
 );
 
-export const SOURCE_LINK_STATUSES = ["conhecido", "novo", "importado", "ignorado", "erro"] as const;
+/**
+ * disponivel: listado para o coordenador decidir · na_fila: aprovado, aguardando download ·
+ * importado: baixado · antigo: mais de 5 anos (nunca é baixado) · ignorado · erro.
+ * conhecido/novo: estados da versão anterior (reclassificados na próxima leitura).
+ */
+export const SOURCE_LINK_STATUSES = ["disponivel", "na_fila", "importado", "antigo", "ignorado", "erro", "conhecido", "novo"] as const;
 export type SourceLinkStatus = (typeof SOURCE_LINK_STATUSES)[number];
 
 /**
@@ -436,6 +452,14 @@ export const sourcePageLinks = pgTable(
     url: text().notNull(),
     linkText: text().notNull().default(""),
     status: text().$type<SourceLinkStatus>().notNull(),
+    /** Classificação automática (editável pelo coordenador antes de aprovar). */
+    lineId: uuid().references(() => insuranceLines.id, { onDelete: "set null" }),
+    productName: text(),
+    /** Data lida no nome do arquivo ou no texto do link (início e, quando houver, fim da vigência). */
+    linkDate: date(),
+    linkDateEnd: date(),
+    /** Quem aprovou o download (lista de disponibilidade). */
+    approvedBy: uuid().references(() => users.id, { onDelete: "set null" }),
     documentId: uuid().references(() => documents.id, { onDelete: "set null" }),
     versionId: uuid().references(() => documentVersions.id, { onDelete: "set null" }),
     /** Identificadores do arquivo no site, para perguntar "mudou?" sem baixar. */
@@ -450,6 +474,9 @@ export const sourcePageLinks = pgTable(
   (t) => [
     uniqueIndex("source_page_links_page_url_unique").on(t.pageId, t.url),
     index("source_page_links_status_idx").on(t.status),
-    check("source_page_links_status_check", sql`${t.status} in ('conhecido','novo','importado','ignorado','erro')`),
+    check(
+      "source_page_links_status_check",
+      sql`${t.status} in ('disponivel','na_fila','importado','antigo','ignorado','erro','conhecido','novo')`,
+    ),
   ],
 );

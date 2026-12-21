@@ -1,36 +1,26 @@
 "use client";
 
 import { ActionForm } from "@/components/ui/action-form";
-import { Field, Input, Select } from "@/components/ui";
-import {
-  addRuleAction,
-  checkSourcePageAction,
-  createSourcePageAction,
-  ignoreSourceLinkAction,
-  importSourceLinkAction,
-  removeRuleAction,
-  toggleSourcePageAction,
-} from "../actions";
+import { Badge, Field, Input, Select } from "@/components/ui";
+import { fileName, fmtDate } from "./format";
+import { approveSourceLinksAction, checkSourcePageAction, createSourcePageAction, toggleSourcePageAction } from "../actions";
 
 type Option = { id: string; name: string };
 
 export function NewPageForm({ insurers }: { insurers: Option[] }) {
   return (
-    <ActionForm action={createSourcePageAction} submitLabel="Cadastrar e fazer a primeira leitura" pendingLabel="Lendo a página…">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <ActionForm action={createSourcePageAction} submitLabel="Cadastrar e montar a lista" pendingLabel="Lendo a página…">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <Field label="Seguradora" htmlFor="sp-insurer">
           <Select id="sp-insurer" name="insurerId" required defaultValue="">
             <option value="" disabled>Escolha…</option>
             {insurers.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </Select>
         </Field>
-        <Field label="Nome da página" htmlFor="sp-name" hint="Ex.: Condições gerais — Residencial">
-          <Input id="sp-name" name="name" required maxLength={120} />
+        <Field label="Endereço da página no site da seguradora" htmlFor="sp-url" hint="A página que lista os PDFs de condições gerais. Nada é baixado agora: o sistema só monta a lista para você aprovar.">
+          <Input id="sp-url" name="url" type="url" required placeholder="https://www.seguradora.com.br/condicoes-gerais/seguro-residencial" />
         </Field>
       </div>
-      <Field label="Endereço da página no site da seguradora" htmlFor="sp-url" hint="A página que lista os PDFs (atuais e anteriores). Na primeira leitura nada é baixado: a lista atual vira a referência.">
-        <Input id="sp-url" name="url" type="url" required placeholder="https://www.seguradora.com.br/condicoes-gerais" />
-      </Field>
     </ActionForm>
   );
 }
@@ -44,41 +34,111 @@ export function PageActions({ pageId, active }: { pageId: string; active: boolea
   );
 }
 
-export function RuleForm({ pageId, documents }: { pageId: string; documents: Array<{ id: string; title: string }> }) {
-  if (!documents.length) return <p className="text-sm text-muted">Cadastre primeiro o documento desta seguradora na Biblioteca (Enviar documento).</p>;
+export interface AvailabilityRow {
+  id: string;
+  url: string;
+  linkText: string;
+  status: string;
+  lineId: string | null;
+  productName: string | null;
+  linkDate: string | null;
+  linkDateEnd: string | null;
+  error: string | null;
+  suggested: boolean;
+  isNew: boolean;
+}
+
+function Row({ row, lines }: { row: AvailabilityRow; lines: Option[] }) {
+  const p = `l-${row.id}`;
+  const generic = !row.linkText || /^(download|baixar|pdf)$/i.test(row.linkText.trim());
   return (
-    <ActionForm action={addRuleAction.bind(null, pageId)} submitLabel="Salvar regra" resetOnSuccess>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Documento" htmlFor="rule-doc">
-          <Select id="rule-doc" name="documentId" required defaultValue="">
-            <option value="" disabled>Escolha…</option>
-            {documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
-          </Select>
-        </Field>
-        <Field label="O texto do link ou o nome do arquivo contém" htmlFor="rule-filter" hint="Ex.: condições gerais auto · essencial. Sem diferença de acentos ou maiúsculas.">
-          <Input id="rule-filter" name="linkFilter" required minLength={3} maxLength={120} />
-        </Field>
+    <tr className="border-b border-border/60 align-top last:border-0">
+      <td className="py-2 pr-2">
+        <input
+          type="checkbox"
+          name="sel"
+          value={row.id}
+          defaultChecked={row.suggested}
+          aria-label={`Marcar ${fileName(row.url)}`}
+          className="mt-2 size-4 accent-brand-700"
+        />
+      </td>
+      <td className="py-2 pr-3">
+        <a href={row.url} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-brand-700 hover:underline">
+          {fileName(row.url)}
+        </a>
+        {!generic ? <div className="text-xs text-muted">{row.linkText}</div> : null}
+        <div className="mt-1 flex flex-wrap gap-1">
+          {row.isNew ? <Badge color="blue">Novo</Badge> : null}
+          {row.suggested ? <Badge color="green">Versão atual</Badge> : null}
+          {!row.linkDate ? <Badge color="amber">Sem data no nome: confira antes de marcar</Badge> : null}
+          {row.status === "erro" ? <Badge color="red">Falhou ao baixar</Badge> : null}
+        </div>
+        {row.status === "erro" && row.error ? <p className="mt-1 text-xs text-red-700">{row.error}</p> : null}
+      </td>
+      <td className="py-2 pr-3">
+        <Select id={`${p}-line`} name={`line_${row.id}`} defaultValue={row.lineId ?? ""} aria-label="Ramo" className="min-w-36">
+          <option value="">A classificar…</option>
+          {lines.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </Select>
+      </td>
+      <td className="py-2 pr-3">
+        <Input id={`${p}-product`} name={`product_${row.id}`} defaultValue={row.productName ?? ""} placeholder="Nome do ramo" aria-label="Produto" maxLength={80} className="min-w-36" />
+      </td>
+      <td className="whitespace-nowrap py-2 pr-3 text-xs">
+        {fmtDate(row.linkDate) ?? "—"}
+        {row.linkDateEnd ? <div className="text-muted">até {fmtDate(row.linkDateEnd)}</div> : null}
+      </td>
+    </tr>
+  );
+}
+
+function RowsTable({ rows, lines }: { rows: AvailabilityRow[]; lines: Option[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-border text-left text-xs text-muted">
+            <th className="py-2 pr-2 font-medium"><span className="sr-only">Baixar</span></th>
+            <th className="py-2 pr-3 font-medium">Arquivo</th>
+            <th className="py-2 pr-3 font-medium">Ramo</th>
+            <th className="py-2 pr-3 font-medium">Produto</th>
+            <th className="py-2 pr-3 font-medium">Data</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => <Row key={r.id} row={r} lines={lines} />)}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * Lista de disponibilidade: o coordenador confere ramo/produto, marca o que deve ser baixado e aprova.
+ * Vêm marcadas só as versões atuais de cada produto. PDFs com mais de 5 anos nem aparecem aqui.
+ */
+export function AvailabilityForm({ pageId, rows, ignored, lines }: { pageId: string; rows: AvailabilityRow[]; ignored: AvailabilityRow[]; lines: Option[] }) {
+  return (
+    <ActionForm
+      action={approveSourceLinksAction.bind(null, pageId)}
+      submitLabel="Aprovar e baixar os marcados"
+      pendingLabel="Enviando para a fila…"
+      confirmMessage="Baixar os PDFs marcados? Os que forem lidos sem ressalvas serão aprovados em seu nome e passam a valer nas respostas."
+    >
+      {rows.length ? <RowsTable rows={rows} lines={lines} /> : <p className="text-sm text-muted">Nada aguardando aprovação.</p>}
+      {ignored.length ? (
+        <details>
+          <summary className="cursor-pointer text-sm text-brand-700">Tirados da lista ({ignored.length})</summary>
+          <div className="mt-2"><RowsTable rows={ignored} lines={lines} /></div>
+        </details>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span>Para tirar PDFs que não são condições gerais (manuais, formulários): marque e use</span>
+        <button type="submit" name="intent" value="ignorar" className="rounded-md border border-border px-2 py-1 text-foreground hover:bg-brand-50" formNoValidate>
+          Tirar marcados da lista
+        </button>
       </div>
     </ActionForm>
   );
-}
-
-export function RemoveRuleButton({ ruleId, pageId }: { ruleId: string; pageId: string }) {
-  return <ActionForm action={removeRuleAction.bind(null, ruleId, pageId)} submitLabel="Remover" variant="ghost" className="flex flex-col gap-2" confirmMessage="Remover esta regra? Os PDFs já baixados continuam na biblioteca." />;
-}
-
-export function ImportLinkForm({ linkId, pageId, documents, label = "Baixar como nova versão" }: { linkId: string; pageId: string; documents: Array<{ id: string; title: string }>; label?: string }) {
-  if (!documents.length) return null;
-  return (
-    <ActionForm action={importSourceLinkAction.bind(null, linkId, pageId)} submitLabel={label} pendingLabel="Baixando…" variant="secondary" className="flex flex-wrap items-end gap-2">
-      <Select name="documentId" aria-label="Documento" required defaultValue={documents.length === 1 ? documents[0].id : ""} className="max-w-64">
-        <option value="" disabled>Documento…</option>
-        {documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
-      </Select>
-    </ActionForm>
-  );
-}
-
-export function IgnoreLinkButton({ linkId, pageId }: { linkId: string; pageId: string }) {
-  return <ActionForm action={ignoreSourceLinkAction.bind(null, linkId, pageId)} submitLabel="Ignorar" variant="ghost" className="flex flex-col gap-2" />;
 }

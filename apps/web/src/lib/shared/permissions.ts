@@ -11,6 +11,7 @@ export type Status = (typeof STATUSES)[number];
 
 export const PERMISSIONS = [
   "search.use", // consultar documentos e usar o agente de IA
+  "documents.submit", // anexar um PDF para a biblioteca (fica aguardando o coordenador)
   "documents.manage", // cadastrar seguradoras, produtos e documentos
   "documents.approve", // aprovar documentos para consulta
   "users.manage", // cadastrar e gerenciar funcionários
@@ -22,8 +23,8 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   administrador: PERMISSIONS,
-  gestor_documental: ["search.use", "documents.manage", "documents.approve", "reports.view"],
-  funcionario: ["search.use"],
+  gestor_documental: ["search.use", "documents.submit", "documents.manage", "documents.approve", "reports.view"],
+  funcionario: ["search.use", "documents.submit"],
 };
 
 export function isRole(value: unknown): value is Role {

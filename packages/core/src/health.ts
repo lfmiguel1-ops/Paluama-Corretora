@@ -3,7 +3,7 @@
  * e se há espaço em disco. Problemas aparecem em /saude (o Docker marca o worker como
  * "unhealthy") e geram um aviso por e-mail aos administradores, no máximo uma vez por dia.
  */
-import { statfs } from "node:fs/promises";
+import { mkdir, statfs } from "node:fs/promises";
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { documentVersions, getDb, users } from "@paluama/db";
 import { escapeHtml, sendCoreMail } from "./mailer";
@@ -41,6 +41,8 @@ export async function checkHealth(now = new Date(), opts: { diskAlertPercent?: n
 
   let diskUsedPercent: number | null = null;
   try {
+    // Instalação nova: a pasta só seria criada no primeiro envio de PDF.
+    await mkdir(storageRoot(), { recursive: true, mode: 0o750 });
     const s = await statfs(storageRoot());
     // Mesma conta do comando "df": usado / (usado + disponível), sem o espaço reservado ao sistema.
     const used = s.blocks - s.bfree;

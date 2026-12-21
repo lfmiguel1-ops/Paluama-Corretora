@@ -11,7 +11,7 @@ import {
 } from "../actions";
 
 type Insurer = { id: string; name: string; legalName: string | null; susepCode: string | null; website: string | null; notes: string | null; active: boolean };
-type Line = { id: string; name: string; description: string | null; active: boolean; modalities: Array<{ id: string; name: string; active: boolean }> };
+type Line = { id: string; name: string; description: string | null; keywords: string[]; active: boolean; modalities: Array<{ id: string; name: string; active: boolean }> };
 type Product = { id: string; name: string; code: string | null; notes: string | null; active: boolean; insurerId: string; lineId: string; modalityId: string | null };
 
 function ActiveCheckbox({ defaultChecked }: { defaultChecked: boolean }) {
@@ -60,6 +60,13 @@ export function LineForm({ line }: { line?: Line }) {
           <Input id={`${p}-desc`} name="description" defaultValue={line?.description ?? ""} />
         </Field>
       </div>
+      <Field
+        label="Palavras que identificam o ramo no nome dos PDFs"
+        htmlFor={`${p}-kw`}
+        hint="Separadas por vírgula. O nome do ramo já conta. Ex.: Residencial → resid, residencia. Usadas para classificar os PDFs das páginas das seguradoras."
+      >
+        <Input id={`${p}-kw`} name="keywords" defaultValue={line?.keywords.join(", ") ?? ""} placeholder="Ex.: resid, residencia" />
+      </Field>
       {line ? <ActiveCheckbox defaultChecked={line.active} /> : null}
     </ActionForm>
   );

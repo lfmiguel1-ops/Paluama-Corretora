@@ -88,7 +88,7 @@ function checkDates(v: { validFrom: string | null; validUntil: string | null }) 
   }
 }
 
-async function assertNotDuplicate(hash: string) {
+export async function assertNotDuplicate(hash: string) {
   const [existing] = await getDb()
     .select({ versionId: documentVersions.id, label: documentVersions.versionLabel, title: documents.title, documentId: documents.id })
     .from(documentVersions)

@@ -64,6 +64,13 @@
       "when": 1797877268151,
       "tag": "0008_catalogo_reaproveitamento",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797901848868,
+      "tag": "0009_simplificacao",
+      "breakpoints": true
     }
   ]
 }

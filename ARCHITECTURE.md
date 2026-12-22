@@ -15,9 +15,9 @@ app/worker ──▶ sites públicos das seguradoras (importação por URL, com 
 ```
 
 Tarefas agendadas do worker (fuso de São Paulo): leitura das páginas das seguradoras e verificação das
-origens monitoradas (segunda, 6h; PDFs novos entram na lista de disponibilidade e a equipe é avisada por
-e-mail via `@paluama/core/mailer`; nada é baixado sem aprovação), download dos PDFs aprovados na lista
-(fila `baixar-pdfs-aprovados`, com aprovação automática após a leitura quando o resultado é "apto") e
+origens monitoradas (segunda, 6h; PDFs novos com até 5 anos, do site da própria seguradora, vão para a
+fila de download e a equipe é avisada por e-mail via `@paluama/core/mailer`), download dos PDFs
+(fila `baixar-pdfs-aprovados`, com inclusão automática na consulta após a leitura sem falha crítica) e
 limpeza conforme os prazos de guarda (todo dia, 3h30).
 
 - **Uma aplicação web** (`apps/web`) entrega as telas e a API. Roda como servidor Node.js
@@ -60,9 +60,11 @@ limpeza conforme os prazos de guarda (todo dia, 3h30).
    - cláusulas/seções e subitens numerados (ex.: "3.2 Alagamento"); trechos de ~220 palavras (cabem inteiros
      no modelo de significado), com sobreposição, sem misturar seções, com páginas de início/fim;
    - vetores de significado de cada trecho (modelo local), calculados logo após a extração;
-   - veredito: *Apto*, *Apto com ressalvas* ou *Falha crítica* → *Aguardando revisão*.
-4. **Revisão** (site): página original e texto extraído lado a lado; aprovar (com vigência), rejeitar
-   (com motivo) ou reprocessar. Nada vira "histórico" sem o revisor pedir.
+   - veredito: *Apto*, *Apto com ressalvas* ou *Falha crítica*; sem falha crítica, entra sozinho na
+     consulta (`finalizePreApproval`; o mais recente vigente, os anteriores histórico; PDF anexado só se
+     o nome da seguradora aparecer no texto).
+4. **Conferência** (site): página original e texto extraído lado a lado; remover/voltar para a consulta,
+   ajustar vigência ou ler de novo.
 
 ## Estrutura de pastas
 

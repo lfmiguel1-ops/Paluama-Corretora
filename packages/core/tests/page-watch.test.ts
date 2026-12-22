@@ -107,54 +107,67 @@ const links = async () => {
 const markProcessed = (versionId: string, quality: "apto" | "apto_com_ressalvas" = "apto") =>
   getDb().update(documentVersions).set({ processingStatus: "processado", qualityStatus: quality }).where(eq(documentVersions.id, versionId));
 
-describe("lista de disponibilidade", () => {
-  it("primeira leitura: classifica ramo, produto e data, sem baixar nada nem avisar", async () => {
+const version = async (id: string) => (await getDb().select().from(documentVersions).where(eq(documentVersions.id, id)))[0];
+
+describe("leitura da página e download automático", () => {
+  it("primeira leitura: identifica o ramo da página, classifica e coloca na fila tudo com até 5 anos, sem avisar", async () => {
     const r = await checkPage(pageId);
-    expect(r).toMatchObject({ status: "ok", baseline: true, totalLinks: 5, available: [], changed: [] });
-    expect(downloads).toEqual({});
+    expect(r).toMatchObject({ status: "ok", baseline: true, totalLinks: 5, available: [], changed: [], queued: 4, lineId: residId });
+    expect((await getDb().select().from(sourcePages).where(eq(sourcePages.id, pageId)))[0].lineId).toBe(residId);
+    expect(downloads).toEqual({}); // o download é feito pelo worker (downloadQueuedLinks)
     expect(mails).toHaveLength(0);
     const l = await links();
-    expect(l["1752091-CG-Resid-Habitual-julho-24.pdf"]).toMatchObject({ status: "disponivel", lineId: residId, productName: "Habitual", linkDate: "2024-07-01" });
-    expect(l["CG-Res-Veraneio-Premium-nov-26.pdf"]).toMatchObject({ status: "disponivel", lineId: veraneioId, productName: "Premium", linkDate: "2026-11-01" });
+    expect(l["1752091-CG-Resid-Habitual-julho-24.pdf"]).toMatchObject({ status: "na_fila", lineId: residId, productName: "Habitual", linkDate: "2024-07-01", approvedBy: gestorId });
+    expect(l["CG-Res-Veraneio-Premium-nov-26.pdf"]).toMatchObject({ status: "na_fila", lineId: veraneioId, productName: "Premium", linkDate: "2026-11-01" });
     // Mais de 5 anos: só listado, nunca baixado.
     expect(l["2019_cg_Resid_Habitual_10-01-2019.pdf"]).toMatchObject({ status: "antigo", linkDate: "2019-01-10" });
-    // Sem pista de ramo nem data: "a classificar".
-    expect(l["manual-do-cliente.pdf"]).toMatchObject({ status: "disponivel", lineId: null, linkDate: null });
-
-    // Pré-marcados: só a versão mais recente de cada ramo + produto.
-    const suggested = await suggestedLinkIds(pageId);
-    expect([...suggested].sort()).toEqual([l["CG-Resid-Habitual-marco-26.pdf"].id, l["CG-Res-Veraneio-Premium-nov-26.pdf"].id].sort());
+    // Sem pista de ramo no nome: usa o ramo da página.
+    expect(l["manual-do-cliente.pdf"]).toMatchObject({ status: "na_fila", lineId: residId });
   });
 
-  it("leituras seguintes: PDF novo entra na lista e só gestores/administradores recebem e-mail; nada é baixado", async () => {
+  it("ramo padrão ainda não cadastrado: é cadastrado sozinho, com o nome exato", async () => {
+    const db = getDb();
+    await db.delete(insuranceLines);
+    const r = await checkPage(pageId);
+    const lines = await db.select().from(insuranceLines);
+    expect(lines.map((x) => x.name).sort()).toEqual(["Residencial", "Veraneio"]);
+    expect(r.lineId).toBe(lines.find((x) => x.name === "Residencial")!.id);
+  });
+
+  it("ramo não identificado: nada é baixado até o coordenador escolher o ramo da página", async () => {
+    pageLinks = [{ href: "/cg/x/regulamento-2026-03-01.pdf", text: "Regulamento" }];
+    const r = await checkPage(pageId);
+    expect(r).toMatchObject({ lineId: null, queued: 0 });
+    expect((await links())["regulamento-2026-03-01.pdf"]).toMatchObject({ status: "disponivel", lineId: null });
+    await getDb().update(sourcePages).set({ lineId: residId }).where(eq(sourcePages.id, pageId));
+    expect((await checkPage(pageId)).queued).toBe(1);
+  });
+
+  it("trava de origem: PDF de outro site é ignorado e o site fica ligado à seguradora", async () => {
+    const port = base.split(":").pop();
+    pageLinks.push({ href: `http://localhost:${port}/cg/habitual/CG-Resid-Outra-marco-26.pdf`, text: "Outra seguradora" });
+    const r = await checkPage(pageId);
+    expect(r.foreign).toBe(1);
+    expect(r.totalLinks).toBe(5);
+    expect(Object.keys(await links())).not.toContain("CG-Resid-Outra-marco-26.pdf");
+  });
+
+  it("leituras seguintes: PDF novo vai para a fila e a equipe recebe um e-mail informativo", async () => {
     await checkPage(pageId);
     pageLinks.unshift({ href: "/cg/habitual/CG-Resid-Habitual-dezembro-26.pdf", text: "DOWNLOAD" });
     const r = await checkPage(pageId);
     expect(r.baseline).toBe(false);
+    expect(r.queued).toBe(1);
     expect(r.available).toEqual([{ text: "DOWNLOAD", url: `${base}/cg/habitual/CG-Resid-Habitual-dezembro-26.pdf`, line: "Residencial", product: "Habitual", date: "2026-12-01" }]);
-    expect(downloads).toEqual({});
     expect(mails.map((m) => m.to)).toEqual(["gestora@paluama.com.br"]);
     expect(mails[0].subject).toBe("Atualizações nas condições gerais — Porto Seguro");
     expect(mails[0].text).toContain("Residencial › Habitual (01/12/2026)");
-    expect(mails[0].text).toContain("nada foi baixado");
+    expect(mails[0].text).toContain("automaticamente");
     expect(mails[0].text).toContain(`https://sistema.paluama.com.br/biblioteca/fontes/${pageId}`);
 
     mails.length = 0;
     expect((await checkPage(pageId)).available).toEqual([]);
     expect(mails).toHaveLength(0);
-  });
-
-  it("ramo cadastrado depois: a próxima leitura completa a classificação, sem desfazer correções do coordenador", async () => {
-    pageLinks.push({ href: "/cg/empresa/cg-empresarial-pme-2026-03-01.pdf", text: "DOWNLOAD" });
-    await checkPage(pageId);
-    expect((await links())["cg-empresarial-pme-2026-03-01.pdf"].lineId).toBeNull();
-    const db = getDb();
-    const [emp] = await db.insert(insuranceLines).values({ name: "Empresarial" }).returning();
-    await db.update(sourcePageLinks).set({ productName: "Corrigido" }).where(eq(sourcePageLinks.url, `${base}/cg/habitual/CG-Resid-Habitual-marco-26.pdf`));
-    await checkPage(pageId);
-    const l = await links();
-    expect(l["cg-empresarial-pme-2026-03-01.pdf"].lineId).toBe(emp.id);
-    expect(l["CG-Resid-Habitual-marco-26.pdf"].productName).toBe("Corrigido");
   });
 
   it("se a primeira leitura falhar, a seguinte ainda é a referência (sem e-mail de PDFs novos)", async () => {
@@ -170,119 +183,86 @@ describe("lista de disponibilidade", () => {
   });
 });
 
-describe("aprovação da lista e download", () => {
-  it("recusa PDF com mais de 5 anos, sem ramo ou de outra página", async () => {
+describe("baixado e lido = vale na consulta", () => {
+  it("organiza em seguradora › ramo › produto; o mais recente fica vigente e o anterior, histórico", async () => {
     await checkPage(pageId);
-    const l = await links();
-    await expect(approveLinks(pageId, [{ linkId: l["2019_cg_Resid_Habitual_10-01-2019.pdf"].id, lineId: residId }], gestorId)).rejects.toThrow(/mais de 5 anos/);
-    await expect(approveLinks(pageId, [{ linkId: l["manual-do-cliente.pdf"].id, lineId: "" }], gestorId)).rejects.toThrow(/Escolha o ramo/);
-    await expect(approveLinks(pageId, [], gestorId)).rejects.toBeInstanceOf(CatalogError);
-    await expect(approveLinks(pageId, [{ linkId: "00000000-0000-4000-8000-000000000000", lineId: residId }], gestorId)).rejects.toThrow(/não pertence/);
-    expect(downloads).toEqual({});
-  });
-
-  it("baixa só os aprovados, organiza em seguradora › ramo › produto e aprova sozinho se a leitura sair apta", async () => {
-    await checkPage(pageId);
-    const l = await links();
-    const atual = l["CG-Resid-Habitual-marco-26.pdf"];
-    const antigo = l["1752091-CG-Resid-Habitual-julho-24.pdf"];
-    const veraneio = l["CG-Res-Veraneio-Premium-nov-26.pdf"];
-    await approveLinks(pageId, [
-      { linkId: atual.id, lineId: residId, productName: "Habitual" },
-      { linkId: veraneio.id, lineId: veraneioId, productName: "  Premium  " },
-    ], gestorId);
-    expect((await links())["CG-Resid-Habitual-marco-26.pdf"]).toMatchObject({ status: "na_fila", approvedBy: gestorId });
-
-    expect(await downloadQueuedLinks()).toEqual({ downloaded: 2, duplicates: 0, failures: 0 });
-    expect(downloads).toEqual({ "/cg/habitual/CG-Resid-Habitual-marco-26.pdf": 1, "/cg/veraneio/CG-Res-Veraneio-Premium-nov-26.pdf": 1 });
+    expect(await downloadQueuedLinks()).toEqual({ downloaded: 3, duplicates: 0, failures: 1 }); // manual-do-cliente não existe no site
     const db = getDb();
-    const products = await db.select().from(insuranceProducts);
-    expect(products.map((p) => p.name).sort()).toEqual(["Habitual", "Premium"]);
-    const docs = await db.select().from(documents);
-    expect(docs.map((d) => d.title).sort()).toEqual(["Condições gerais — Habitual", "Condições gerais — Premium"]);
-    expect(await db.select().from(documentProducts)).toHaveLength(2);
+    // O produto só é cadastrado depois que o PDF chega (o que falhou não deixa cadastro vazio).
+    expect((await db.select().from(insuranceProducts)).map((p) => p.name).sort()).toEqual(["Habitual", "Premium"]);
+    const l = await links();
+    const vNovo = l["CG-Resid-Habitual-marco-26.pdf"].versionId!;
+    const vVelho = l["1752091-CG-Resid-Habitual-julho-24.pdf"].versionId!;
+    expect((await version(vNovo)).documentId).toBe((await version(vVelho)).documentId);
 
-    const after = await links();
-    const vAtual = (await db.select().from(documentVersions).where(eq(documentVersions.id, after["CG-Resid-Habitual-marco-26.pdf"].versionId!)))[0];
-    expect(vAtual).toMatchObject({ approvalStatus: "aguardando_revisao", validFrom: "2026-03-01", preApprovedBy: gestorId, sourceType: "url" });
-
-    // Processou com leitura apta → aprovada em nome da gestora, vigente.
-    await markProcessed(vAtual.id);
-    expect(await finalizePreApproval(vAtual.id)).toBe("aprovada");
-    const approved = (await db.select().from(documentVersions).where(eq(documentVersions.id, vAtual.id)))[0];
-    expect(approved).toMatchObject({ approvalStatus: "aprovado", approvedBy: gestorId, validityStatus: "vigente" });
-    expect((await db.select().from(documentApprovals).where(eq(documentApprovals.versionId, vAtual.id)))[0].comment).toContain("automaticamente");
-
-    // Versão anterior (até 5 anos) escolhida à mão depois: entra como histórico, com fim no dia anterior à atual.
-    await approveLinks(pageId, [{ linkId: antigo.id, lineId: residId, productName: "habitual" }], gestorId);
-    await downloadQueuedLinks();
-    const vAntigoId = (await links())["1752091-CG-Resid-Habitual-julho-24.pdf"].versionId!;
-    const vAntigo0 = (await db.select().from(documentVersions).where(eq(documentVersions.id, vAntigoId)))[0];
-    expect(vAntigo0.documentId).toBe(vAtual.documentId);
-    await markProcessed(vAntigoId);
-    expect(await finalizePreApproval(vAntigoId)).toBe("aprovada");
-    const vAntigo = (await db.select().from(documentVersions).where(eq(documentVersions.id, vAntigoId)))[0];
-    expect(vAntigo).toMatchObject({ approvalStatus: "aprovado", validityStatus: "historico", validFrom: "2024-07-01", validUntil: "2026-02-28" });
-    expect((await db.select().from(documentVersions).where(eq(documentVersions.id, vAtual.id)))[0].validityStatus).toBe("vigente");
-
+    await markProcessed(vVelho);
+    expect(await finalizePreApproval(vVelho)).toBe("aprovada");
+    await markProcessed(vNovo);
+    expect(await finalizePreApproval(vNovo)).toBe("aprovada");
+    expect(await version(vNovo)).toMatchObject({ approvalStatus: "aprovado", approvedBy: gestorId, validityStatus: "vigente", validFrom: "2026-03-01" });
+    expect(await version(vVelho)).toMatchObject({ approvalStatus: "aprovado", validityStatus: "historico", validUntil: "2026-02-28" });
+    expect((await db.select().from(documentApprovals).where(eq(documentApprovals.versionId, vNovo)))[0].comment).toContain("automaticamente");
     // Não aprova duas vezes.
-    expect(await finalizePreApproval(vAtual.id)).toBe("nada");
+    expect(await finalizePreApproval(vNovo)).toBe("nada");
   });
 
-  it("versão nova aprovada pela lista encerra a vigente anterior; leitura com ressalvas fica para revisão", async () => {
+  it("leitura com ressalvas entra com aviso; falha crítica não entra", async () => {
     await checkPage(pageId);
+    await downloadQueuedLinks();
     const l = await links();
-    await approveLinks(pageId, [{ linkId: l["1752091-CG-Resid-Habitual-julho-24.pdf"].id, lineId: residId, productName: "Habitual" }], gestorId);
-    await downloadQueuedLinks();
-    const v1 = (await links())["1752091-CG-Resid-Habitual-julho-24.pdf"].versionId!;
-    await markProcessed(v1);
-    await finalizePreApproval(v1);
+    const v1 = l["CG-Resid-Habitual-marco-26.pdf"].versionId!;
+    await markProcessed(v1, "apto_com_ressalvas");
+    expect(await finalizePreApproval(v1)).toBe("aprovada");
+    expect((await version(v1)).notes).toContain("ressalvas");
+    const v2 = l["CG-Res-Veraneio-Premium-nov-26.pdf"].versionId!;
+    await getDb().update(documentVersions).set({ processingStatus: "processado", qualityStatus: "falha_critica" }).where(eq(documentVersions.id, v2));
+    expect(await finalizePreApproval(v2)).toBe("nada");
+    expect((await version(v2)).approvalStatus).toBe("aguardando_revisao");
+  });
 
-    await approveLinks(pageId, [{ linkId: l["CG-Resid-Habitual-marco-26.pdf"].id, lineId: residId, productName: "Habitual" }], gestorId);
+  it("PDF anexado só entra se o texto mencionar a seguradora", async () => {
+    await checkPage(pageId);
     await downloadQueuedLinks();
-    const v2 = (await links())["CG-Resid-Habitual-marco-26.pdf"].versionId!;
-    await markProcessed(v2, "apto_com_ressalvas");
-    expect(await finalizePreApproval(v2)).toBe("revisao");
+    const l = await links();
     const db = getDb();
-    const pending = (await db.select().from(documentVersions).where(eq(documentVersions.id, v2)))[0];
-    expect(pending.approvalStatus).toBe("aguardando_revisao");
-    expect(pending.notes).toContain("ressalvas");
-
-    await markProcessed(v2, "apto");
-    expect(await finalizePreApproval(v2)).toBe("aprovada");
-    const old = (await db.select().from(documentVersions).where(eq(documentVersions.id, v1)))[0];
-    expect(old).toMatchObject({ validityStatus: "historico", validUntil: "2026-02-28" });
+    const ok = l["CG-Resid-Habitual-marco-26.pdf"].versionId!;
+    const bad = l["CG-Res-Veraneio-Premium-nov-26.pdf"].versionId!;
+    for (const [id, text] of [[ok, "Condições gerais Porto Seguro Companhia de Seguros Gerais"], [bad, "Condições gerais Allianz Seguros S.A."]] as const) {
+      await db.update(documentVersions).set({ sourceType: "upload", preApprovedBy: null, uploadedBy: funcId }).where(eq(documentVersions.id, id));
+      await db.execute(sql`INSERT INTO document_pages (version_id, page_number, text, extraction_method) VALUES (${id}, 1, ${text}, 'texto_digital')`);
+      await markProcessed(id);
+    }
+    expect(await finalizePreApproval(ok)).toBe("aprovada");
+    expect(await finalizePreApproval(bad)).toBe("recusada");
+    expect(await version(bad)).toMatchObject({ approvalStatus: "rejeitado" });
+    expect((await version(bad)).notes).toContain("Porto Seguro");
   });
 
-  it("quem aprovou a lista perdeu a permissão: fica para revisão", async () => {
+  it("falha no download: o PDF fica com erro e pode ser colocado na fila de novo", async () => {
     await checkPage(pageId);
-    const l = await links();
-    await approveLinks(pageId, [{ linkId: l["CG-Res-Veraneio-Premium-nov-26.pdf"].id, lineId: veraneioId, productName: "Premium" }], funcId);
-    await downloadQueuedLinks();
-    const v = (await links())["CG-Res-Veraneio-Premium-nov-26.pdf"].versionId!;
-    await markProcessed(v);
-    expect(await finalizePreApproval(v)).toBe("revisao");
-  });
-
-  it("falha no download: o PDF fica com erro e pode ser aprovado de novo", async () => {
-    pageLinks.push({ href: "/cg/habitual/CG-Resid-Habitual-agosto-26.pdf", text: "DOWNLOAD" });
-    await checkPage(pageId);
-    const link = (await links())["CG-Resid-Habitual-agosto-26.pdf"];
-    await approveLinks(pageId, [{ linkId: link.id, lineId: residId, productName: "Habitual" }], gestorId);
     expect(await downloadQueuedLinks()).toMatchObject({ failures: 1 });
-    expect((await links())["CG-Resid-Habitual-agosto-26.pdf"]).toMatchObject({ status: "erro" });
-    files["/cg/habitual/CG-Resid-Habitual-agosto-26.pdf"] = { body: fixture("digital.pdf"), etag: null };
-    await approveLinks(pageId, [{ linkId: link.id, lineId: residId, productName: "Habitual" }], gestorId);
+    const link = (await links())["manual-do-cliente.pdf"];
+    expect(link).toMatchObject({ status: "erro" });
+    // A leitura seguinte não tenta de novo sozinha (evita repetir erro toda semana).
+    expect((await checkPage(pageId)).queued).toBe(0);
+    files["/cg/outros/manual-do-cliente.pdf"] = { body: Buffer.concat([fixture("digital.pdf"), Buffer.from("\n%outro")]), etag: null };
+    await approveLinks(pageId, [{ linkId: link.id, lineId: residId }], gestorId);
     expect(await downloadQueuedLinks()).toMatchObject({ downloaded: 1 });
   });
 
-  it("arquivo baixado que muda no mesmo endereço: pergunta 'mudou?' sem baixar; se mudou, nova versão para revisão", async () => {
+  it("recolocar na fila: recusa PDF com mais de 5 anos, sem ramo ou de outra página", async () => {
+    pageLinks = [{ href: "/cg/habitual/2019_cg_Resid_Habitual_10-01-2019.pdf", text: "DOWNLOAD" }, { href: "/cg/x/regulamento.pdf", text: "x" }];
     await checkPage(pageId);
     const l = await links();
-    await approveLinks(pageId, [
-      { linkId: l["CG-Resid-Habitual-marco-26.pdf"].id, lineId: residId, productName: "Habitual" },
-      { linkId: l["CG-Res-Veraneio-Premium-nov-26.pdf"].id, lineId: veraneioId, productName: "Premium" },
-    ], gestorId);
+    await getDb().update(sourcePageLinks).set({ status: "ignorado", lineId: null }).where(eq(sourcePageLinks.id, l["regulamento.pdf"].id));
+    await expect(approveLinks(pageId, [{ linkId: l["2019_cg_Resid_Habitual_10-01-2019.pdf"].id, lineId: residId }], gestorId)).rejects.toThrow(/mais de 5 anos/);
+    await expect(approveLinks(pageId, [{ linkId: l["regulamento.pdf"].id, lineId: "" }], gestorId)).rejects.toThrow(/Escolha o ramo/);
+    await expect(approveLinks(pageId, [], gestorId)).rejects.toBeInstanceOf(CatalogError);
+    await expect(approveLinks(pageId, [{ linkId: "00000000-0000-4000-8000-000000000000", lineId: residId }], gestorId)).rejects.toThrow(/não pertence/);
+  });
+
+  it("arquivo baixado que muda no mesmo endereço: pergunta 'mudou?' sem baixar; se mudou, a versão nova passa a valer", async () => {
+    await checkPage(pageId);
     await downloadQueuedLinks();
     mails.length = 0;
 
@@ -293,14 +273,12 @@ describe("aprovação da lista e download", () => {
     expect(downloads["/cg/veraneio/CG-Res-Veraneio-Premium-nov-26.pdf"]).toBe(2);
     expect(mails).toHaveLength(0);
 
-    files["/cg/habitual/CG-Resid-Habitual-marco-26.pdf"] = { body: fixture("digital.pdf"), etag: '"h26-b"' };
+    files["/cg/habitual/CG-Resid-Habitual-marco-26.pdf"] = { body: Buffer.concat([fixture("digitalizado.pdf"), Buffer.from("\n%alterado")]), etag: '"h26-b"' };
     const changed = await checkPage(pageId);
     expect(changed.changed).toHaveLength(1);
-    const docId = (await links())["CG-Resid-Habitual-marco-26.pdf"].documentId!;
-    const versions = await getDb().select().from(documentVersions).where(eq(documentVersions.documentId, docId));
-    expect(versions).toHaveLength(2);
-    // A versão alterada não foi aprovada por ninguém na lista: nunca é aprovada sozinha.
-    expect(versions.find((v) => v.id === changed.changed[0].versionId)?.preApprovedBy).toBeNull();
+    const v = await version(changed.changed[0].versionId);
+    expect(v.preApprovedBy).toBe(gestorId);
+    expect(v.validFrom).toBe(new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
     expect(mails[0].text).toContain("Arquivos alterados no mesmo endereço");
   });
 });

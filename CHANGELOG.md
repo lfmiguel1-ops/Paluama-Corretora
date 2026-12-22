@@ -2,6 +2,23 @@
 
 ## [0.7.0] — Etapa 7: Homologação (em andamento)
 
+### Alterado (simplificação — aprovada em 22/12/2026)
+- **Sem aprovação manual**: baixado e lido = vale na consulta. Só fica de fora o PDF com falha crítica
+  na leitura e o PDF anexado em que o nome da seguradora não aparece no texto. Leitura com ressalvas
+  entra com aviso. O mais recente de cada produto fica vigente; os anteriores, histórico. Na tela do
+  documento: **Remover da consulta** / **Voltar para a consulta** / **Ajustar vigência** / **Ler de novo**.
+- **Fontes**: cadastro só com seguradora + endereço. O **ramo é identificado sozinho** (endereço da
+  página e nomes dos PDFs; ramos comuns cadastrados na hora com o nome certo). Se não identificar, a tela
+  avisa e pede o ramo (ou o cadastro de um novo); nada é baixado antes disso. Todos os PDFs com até
+  5 anos são baixados sem lista de aprovação; toda segunda os novos são baixados e a equipe recebe e-mail.
+- **Trava de origem**: o site de cada seguradora fica gravado (`insurers.domains`, migração 0009). O site
+  de uma seguradora não pode ser cadastrado para outra; links de PDF de outros sites são ignorados.
+- **Anexar PDF**: ramo opcional (pelo nome do arquivo); entra direto se o nome da seguradora aparecer
+  no texto.
+- **Menu de 16 para 7 itens**: Consultas (Minhas / Da equipe), Documentos (com coluna Origem), Fontes,
+  Anexar PDF, Usuários e Configurações (Geral, Ramos e seguradoras, Glossário, Relatórios, Auditoria).
+- Testes: núcleo 128, site 128, navegador 23 (todos passando).
+
 ### Alterado (catálogo automático e reaproveitamento — aprovado em 21/12/2026)
 - **Páginas das seguradoras viram catálogo automático**: o coordenador informa só a seguradora e o
   endereço. O sistema lê a página sem baixar nada e lista cada PDF com **ramo** (palavras-chave por ramo,

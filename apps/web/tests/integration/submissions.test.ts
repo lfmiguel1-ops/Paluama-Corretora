@@ -8,7 +8,7 @@ import { fixtureFile } from "../library-fixtures";
 import { sentEmails } from "../setup";
 
 describe("funcionário anexa PDF", () => {
-  it("entra aguardando o coordenador, organizado em seguradora › ramo › produto; coordenadores avisados", async () => {
+  it("é lido e organizado em seguradora › ramo › produto; coordenadores avisados", async () => {
     const admin = await seedAdmin();
     const lineId = await saveLine({ name: "Residencial" }, admin);
     await saveInsurer({ name: "Seguradora Alfa" }, admin);
@@ -32,6 +32,16 @@ describe("funcionário anexa PDF", () => {
     await expect(submitPdf({ insurerName: "Seguradora Alfa", lineId }, await fixtureFile("digital.pdf"), actor)).rejects.toThrow("já está na biblioteca");
     await expect(submitPdf({ insurerName: "Seguradora Alfa", lineId }, await fixtureFile("nao-e-pdf.pdf"), actor)).rejects.toThrow("não é um PDF válido");
     await expect(submitPdf({ insurerName: "", lineId }, await fixtureFile("ilegivel.pdf"), actor)).rejects.toThrow("Informe o nome da seguradora");
+  });
+
+  it("ramo em branco: identificado pelo nome do arquivo; se não der, pede o ramo", async () => {
+    const admin = await seedAdmin();
+    const file = await fixtureFile("digital.pdf");
+    const r = await submitPdf({ insurerName: "Seguradora Alfa", lineId: "" }, { ...file, name: "CG-Automovel-Classico-2026.pdf" }, admin);
+    expect(r.documentTitle).toBe("Condições gerais — Automóvel"); // ramo padrão cadastrado na hora; produto = nome do ramo
+    await expect(submitPdf({ insurerName: "Seguradora Alfa" }, { ...(await fixtureFile("digitalizado.pdf")), name: "documento.pdf" }, admin)).rejects.toThrow(
+      "Não consegui identificar o ramo",
+    );
   });
 
   it("limite diário de envios por pessoa", async () => {

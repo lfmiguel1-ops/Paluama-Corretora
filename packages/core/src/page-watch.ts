@@ -1,21 +1,23 @@
 /**
  * Acompanhamento das páginas de condições gerais das seguradoras.
  *
- * O coordenador cadastra só a seguradora e o endereço da página. O sistema:
- *  1. lê a página (só o HTML, sem baixar PDFs) e classifica cada PDF por ramo, produto e data
- *     (catalog-classify.ts) — a "lista de disponibilidade";
- *  2. PDFs com mais de 5 anos ficam como "antigo" e NUNCA são baixados;
- *  3. o coordenador confere a lista e aprova; só então os PDFs aprovados são baixados (fila do worker),
- *     guardados em seguradora › ramo › produto e processados;
- *  4. se a leitura do PDF sair "apta" (sem ressalvas), a versão é aprovada em nome de quem aprovou a lista;
- *     senão fica aguardando revisão (finalizePreApproval);
- *  5. toda semana a página é relida: PDFs novos entram na lista e a equipe recebe um e-mail;
+ * O coordenador cadastra só a seguradora e o endereço da página (simplificação aprovada em 22/12/2026).
+ * O sistema:
+ *  1. lê a página e classifica cada PDF por ramo, produto e data (catalog-classify.ts). O ramo da
+ *     página é identificado sozinho (ramos padrão são cadastrados na hora); se não der, o coordenador escolhe;
+ *  2. TRAVA DE ORIGEM: só considera PDFs do site da própria seguradora (insurers.domains);
+ *  3. PDFs com mais de 5 anos ficam como "antigo" e NUNCA são baixados;
+ *  4. os demais são baixados sozinhos (fila do worker), guardados em seguradora › ramo › produto e lidos;
+ *  5. lido sem falha crítica = já vale na consulta (finalizePreApproval): sem aprovação manual.
+ *     O mais recente de cada produto fica vigente; os anteriores, histórico;
+ *  6. toda semana a página é relida: PDFs novos são baixados e a equipe recebe um e-mail informativo;
  *     PDFs já baixados são conferidos com "mudou?" (ETag/Last-Modified ou código do arquivo).
  */
 import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import {
   auditLogs,
   documentApprovals,
+  documentPages,
   documentProducts,
   documents,
   documentVersions,
@@ -28,7 +30,20 @@ import {
   users,
   type SourceLinkStatus,
 } from "@paluama/db";
-import { classifyLine, currentLinkIds, isTooOld, linkDates, productNameFor, type LineForClassification } from "./catalog-classify";
+import {
+  classifyLine,
+  currentLinkIds,
+  detectPageLine,
+  isTooOld,
+  linkDates,
+  plainText,
+  productNameFor,
+  siteDomain,
+  STANDARD_PREFIX,
+  textMentionsInsurer,
+  withStandardLines,
+  type LineForClassification,
+} from "./catalog-classify";
 import { escapeHtml, sendCoreMail } from "./mailer";
 import { enqueueLinkDownloads, enqueueProcessing } from "./queue";
 import { extractPdfLinks, filenameFromUrl, looksLikePdf, maxDownloadBytes, safeFetch, testHostsFromEnv, UrlRejectedError } from "./safe-fetch";
@@ -121,13 +136,19 @@ export interface PageCheckResult {
   /** Primeira leitura: monta a lista de disponibilidade sem avisar ninguém (o coordenador está olhando). */
   baseline: boolean;
   totalLinks: number;
-  /** PDFs que apareceram nesta leitura e aguardam a aprovação do coordenador na lista. */
+  /** PDFs que apareceram nesta leitura (já colocados na fila de download, se a página tem ramo). */
   available: Array<{ text: string; url: string; line: string | null; product: string | null; date: string | null }>;
   /** PDFs novos com mais de 5 anos (só listados). */
   old: number;
   /** PDFs já baixados que mudaram no mesmo endereço (nova versão aguardando revisão). */
   changed: Array<{ text: string; url: string; versionId: string; documentTitle: string }>;
   failures: Array<{ text: string; url: string; error: string }>;
+  /** PDFs colocados na fila de download nesta leitura. */
+  queued: number;
+  /** Links de PDF de outros sites, ignorados pela trava de origem. */
+  foreign: number;
+  /** Ramo da página (identificado ou escolhido); null = falta escolher. */
+  lineId: string | null;
 }
 
 async function classificationContext(insurerId: string) {
@@ -137,8 +158,30 @@ async function classificationContext(insurerId: string) {
     .select({ id: insuranceLines.id, name: insuranceLines.name, keywords: insuranceLines.keywords })
     .from(insuranceLines)
     .where(eq(insuranceLines.active, true));
-  return { insurerName: insurer?.name ?? "", lines };
+  return { insurerName: insurer?.name ?? "", insurerDomains: insurer?.domains ?? [], lines: withStandardLines(lines) };
 }
+
+/** Ramo padrão ainda não cadastrado ("padrao:Residencial") vira um ramo de verdade, com o nome exato. */
+/** Ramo identificado pelo nome de um arquivo (Anexar PDF); ramos padrão são cadastrados na hora. */
+export async function lineFromFileName(fileName: string): Promise<string | null> {
+  const lines = await getDb().select({ id: insuranceLines.id, name: insuranceLines.name, keywords: insuranceLines.keywords }).from(insuranceLines).where(eq(insuranceLines.active, true));
+  return resolveLineId(classifyLine(fileName, "", withStandardLines(lines)));
+}
+
+export async function resolveLineId(id: string | null): Promise<string | null> {
+  if (!id?.startsWith(STANDARD_PREFIX)) return id;
+  const name = id.slice(STANDARD_PREFIX.length);
+  const db = getDb();
+  const find = async () =>
+    (await db.select({ id: insuranceLines.id, name: insuranceLines.name }).from(insuranceLines)).find((l) => plainText(l.name) === plainText(name))?.id ?? null;
+  const existing = await find();
+  if (existing) return existing;
+  await db.insert(insuranceLines).values({ name }).onConflictDoNothing();
+  return find();
+}
+
+/** Hoje (fuso de São Paulo), no formato AAAA-MM-DD. */
+const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
 function classify(text: string, url: string, ctx: Awaited<ReturnType<typeof classificationContext>>) {
   const dates = linkDates(text, url);
@@ -170,6 +213,7 @@ export async function reclassifyListedLinks(): Promise<number> {
     if (!ctx) contexts.set(row.insurerId, (ctx = await classificationContext(row.insurerId)));
     const c = classify(row.linkText, row.url, ctx);
     if (!c.lineId) continue;
+    c.lineId = await resolveLineId(c.lineId);
     // O produto lido sem o ramo cadastrado pode ter ficado com a palavra do ramo (ex.: "Resid Essencial"):
     // recalcula. Na lista, o produto ainda não foi confirmado pelo coordenador (isso só acontece ao aprovar).
     await db.update(sourcePageLinks).set({ lineId: c.lineId, productName: c.productName ?? row.productName }).where(eq(sourcePageLinks.id, row.id));
@@ -178,7 +222,33 @@ export async function reclassifyListedLinks(): Promise<number> {
   return updated;
 }
 
-/** Lê a página, atualiza a lista de disponibilidade e confere os PDFs já baixados. Nunca baixa PDF novo. */
+/**
+ * Download automático: tudo o que está disponível (até 5 anos), com o ramo do próprio PDF ou o da página.
+ * Os que deram erro só voltam pela tela ("Tentar de novo"), para não repetir o erro toda semana.
+ */
+export async function queueAvailableLinks(pageId: string): Promise<number> {
+  const db = getDb();
+  const page = await db.query.sourcePages.findFirst({ where: eq(sourcePages.id, pageId) });
+  if (!page) return 0;
+  const pending = await db
+    .select({ id: sourcePageLinks.id, lineId: sourcePageLinks.lineId, linkDate: sourcePageLinks.linkDate })
+    .from(sourcePageLinks)
+    .where(and(eq(sourcePageLinks.pageId, pageId), eq(sourcePageLinks.status, "disponivel")));
+  let queued = 0;
+  for (const row of pending) {
+    const lineId = row.lineId ?? page.lineId;
+    if (!lineId || isTooOld(row.linkDate)) continue;
+    await db.update(sourcePageLinks).set({ status: "na_fila", lineId, approvedBy: page.createdBy, error: null }).where(eq(sourcePageLinks.id, row.id));
+    queued += 1;
+  }
+  if (queued) await enqueueLinkDownloads();
+  return queued;
+}
+
+/**
+ * Lê a página, atualiza a lista, coloca na fila de download os PDFs novos (até 5 anos, do site da
+ * seguradora, com ramo) e confere os PDFs já baixados.
+ */
 export async function checkPage(pageId: string, opts: { notify?: boolean } = {}): Promise<PageCheckResult> {
   const db = getDb();
   const page = await db.query.sourcePages.findFirst({ where: eq(sourcePages.id, pageId) });
@@ -187,7 +257,7 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
   // a próxima ainda é a referência e não dispara e-mail de "PDFs novos".
   const [{ n: knownCount }] = await db.select({ n: sql<number>`count(*)::int` }).from(sourcePageLinks).where(eq(sourcePageLinks.pageId, pageId));
   const baseline = knownCount === 0;
-  const result: PageCheckResult = { status: "ok", baseline, totalLinks: 0, available: [], old: 0, changed: [], failures: [] };
+  const result: PageCheckResult = { status: "ok", baseline, totalLinks: 0, available: [], old: 0, changed: [], failures: [], queued: 0, foreign: 0, lineId: page.lineId };
 
   let links: Array<{ url: string; text: string }>;
   try {
@@ -200,9 +270,23 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
     await db.update(sourcePages).set({ lastCheckedAt: new Date(), lastStatus: "erro", lastError: message }).where(eq(sourcePages.id, pageId));
     return { ...result, status: "erro", error: message };
   }
+  const ctx = await classificationContext(page.insurerId);
+  // Trava de origem: só PDFs do site da página ou dos sites cadastrados da seguradora.
+  const allowedSites = new Set([siteDomain(page.url), ...ctx.insurerDomains.map((d) => siteDomain(`https://${d}/`))].filter(Boolean));
+  const ownLinks = links.filter((l) => allowedSites.has(siteDomain(l.url)));
+  result.foreign = links.length - ownLinks.length;
+  links = ownLinks;
   result.totalLinks = links.length;
 
-  const ctx = await classificationContext(page.insurerId);
+  // Ramo da página: identificado pelo endereço e pelos nomes dos PDFs (ramos padrão são cadastrados na hora).
+  let pageLineId = page.lineId;
+  if (!pageLineId) {
+    pageLineId = await resolveLineId(detectPageLine(page.url, links, ctx.lines));
+    if (pageLineId) {
+      await db.update(sourcePages).set({ lineId: pageLineId }).where(eq(sourcePages.id, pageId));
+      result.lineId = pageLineId;
+    }
+  }
   const lineName = new Map(ctx.lines.map((l) => [l.id, l.name]));
   const known = new Map((await db.select().from(sourcePageLinks).where(eq(sourcePageLinks.pageId, pageId))).map((l) => [l.url, l]));
   const now = new Date();
@@ -214,6 +298,7 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
       continue;
     }
     const c = classify(link.text, link.url, ctx);
+    c.lineId = await resolveLineId(c.lineId);
     const status: SourceLinkStatus = isTooOld(c.linkDate, now) ? "antigo" : "disponivel";
     const [row] = await db
       .insert(sourcePageLinks)
@@ -231,6 +316,7 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
   for (const row of known.values()) {
     if (!LISTED.includes(row.status)) continue;
     const c = classify(row.linkText, row.url, ctx);
+    c.lineId = row.lineId ? null : await resolveLineId(c.lineId);
     const date = row.linkDate ?? c.linkDate;
     await db
       .update(sourcePageLinks)
@@ -244,9 +330,11 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
       .where(eq(sourcePageLinks.id, row.id));
   }
 
+  result.queued = await queueAvailableLinks(pageId);
+
   // PDFs já baixados: o arquivo no mesmo endereço mudou? Pergunta sem baixar quando o site informa
   // ETag/Last-Modified; quando não informa, baixa e compara o código de integridade (sha256).
-  // A versão nova fica aguardando revisão (não é aprovada sozinha: ninguém aprovou este arquivo).
+  // A versão nova passa a ser a vigente (data de início = hoje) assim que for lida.
   const imported = await db
     .select()
     .from(sourcePageLinks)
@@ -268,6 +356,8 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
           url: link.url,
           finalUrl: file.finalUrl,
           uploadedBy: page.createdBy,
+          validFrom: todayIso(),
+          preApprovedBy: page.createdBy,
         });
         if (!created.duplicate) {
           const doc = await db.query.documents.findFirst({ where: eq(documents.id, link.documentId) });
@@ -288,7 +378,7 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
     action: "document.page_check",
     targetType: "source_page",
     targetId: pageId,
-    details: { baseline, links: links.length, available: result.available.length, old: result.old, changed: result.changed.length, failures: result.failures.length },
+    details: { baseline, links: links.length, available: result.available.length, queued: result.queued, foreign: result.foreign, old: result.old, changed: result.changed.length, failures: result.failures.length },
   });
   if (opts.notify !== false && (result.available.length || result.changed.length || result.failures.length)) {
     await notifyTeam(page, result).catch((error) => console.error("[páginas] aviso por e-mail falhou", error));
@@ -308,13 +398,13 @@ async function notifyTeam(page: typeof sourcePages.$inferSelect, r: PageCheckRes
   const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
   const lines: string[] = [];
   if (r.available.length) {
-    lines.push("Novos PDFs na página, aguardando sua aprovação na lista de disponibilidade (nada foi baixado):");
+    lines.push("Novos PDFs na página (baixados e colocados na consulta automaticamente):");
     for (const a of r.available.slice(0, 40)) {
-      lines.push(`- ${a.line ?? "Ramo a classificar"} › ${a.product ?? "produto a definir"} (${fmtDate(a.date)}): ${a.text || a.url}`);
+      lines.push(`- ${a.line ?? "Ramo a definir"} › ${a.product ?? "produto"} (${fmtDate(a.date)}): ${a.text || a.url}`);
     }
   }
   if (r.changed.length) {
-    lines.push("", "Arquivos alterados no mesmo endereço (nova versão aguardando revisão, ainda NÃO está nas respostas):");
+    lines.push("", "Arquivos alterados no mesmo endereço (a versão nova passa a valer depois de lida):");
     for (const c of r.changed) lines.push(`- ${c.documentTitle}: ${c.text}`);
   }
   if (r.failures.length) {
@@ -322,7 +412,7 @@ async function notifyTeam(page: typeof sourcePages.$inferSelect, r: PageCheckRes
     for (const f of r.failures.slice(0, 10)) lines.push(`- ${f.text || f.url}: ${f.error}`);
   }
   const link = base ? `${base}/biblioteca/fontes/${page.id}` : "";
-  const text = `${lines.join("\n")}\n\nRevise em: ${link || "Biblioteca › Páginas das seguradoras"}`;
+  const text = `${lines.join("\n")}\n\nDetalhes em: ${link || "Biblioteca › Fontes"}`;
   const html =
     lines.map((l) => (l ? `<p style="margin:0 0 6px">${escapeHtml(l)}</p>` : "<br>")).join("") +
     (link ? `<p><a href="${escapeHtml(link)}">Abrir na Central de Inteligência</a></p>` : "");
@@ -451,8 +541,8 @@ export async function downloadQueuedLinks(): Promise<{ downloaded: number; dupli
       // Conferência final (a regra vale mesmo se alguém mexer no banco): nada com mais de 5 anos.
       if (isTooOld(link.linkDate)) throw new UrlRejectedError("PDF com mais de 5 anos: não é baixado.");
       if (!link.lineId || !lineName) throw new UrlRejectedError("Ramo não definido.");
-      const doc = await documentFor(insurerId, link.lineId, link.productName || lineName, link.approvedBy);
       const file = await downloadPdf(link.url);
+      const doc = await documentFor(insurerId, link.lineId, link.productName || lineName, link.approvedBy);
       const created = await createVersionFromBytes({
         documentId: doc.id,
         versionLabel: versionLabelFor(link.linkText, link.url),
@@ -495,54 +585,85 @@ function dayBefore(isoDate: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-export type PreApprovalOutcome = "aprovada" | "revisao" | "nada";
+export type PreApprovalOutcome = "aprovada" | "recusada" | "nada";
+
+/** Palavras que provam que um PDF anexado é da seguradora informada (trava contra misturar seguradoras). */
+async function versionMentionsInsurer(versionId: string, insurerName: string): Promise<boolean> {
+  // Texto integral das páginas (os trechos de busca não têm cabeçalhos repetidos, onde o nome costuma estar).
+  const rows = await getDb()
+    .select({ text: documentPages.text })
+    .from(documentPages)
+    .where(eq(documentPages.versionId, versionId))
+    .orderBy(documentPages.pageNumber)
+    .limit(400);
+  return textMentionsInsurer(rows.map((r) => r.text).join(" "), insurerName);
+}
 
 /**
- * Depois do processamento: a versão baixada pela lista é aprovada em nome de quem aprovou a lista, mas
- * SÓ se a leitura saiu "apta" (sem ressalvas) e a pessoa ainda pode aprovar. Senão, fica para revisão.
+ * Depois do processamento, a versão passa a valer na consulta sozinha (simplificação aprovada em
+ * 22/12/2026: baixado e lido = válido; sem aprovação manual). Não vale só se:
+ *  - a leitura teve FALHA CRÍTICA (fica "com problema");
+ *  - é um PDF anexado cujo texto não menciona a seguradora informada (recusado: trava de origem).
+ * Leitura com ressalvas entra com um aviso nas observações.
  * Vigência: a mais recente do documento fica vigente e encerra a anterior (dia anterior ao início);
- * uma versão mais antiga escolhida manualmente entra como histórico.
+ * uma versão mais antiga entra como histórico; sem data, com outra já valendo: fica "não confirmada".
  */
 export async function finalizePreApproval(versionId: string): Promise<PreApprovalOutcome> {
   const db = getDb();
   const version = await db.query.documentVersions.findFirst({ where: eq(documentVersions.id, versionId) });
-  if (!version?.preApprovedBy || version.approvalStatus !== "aguardando_revisao" || version.processingStatus !== "processado") return "nada";
-  const approver = await db.query.users.findFirst({ where: eq(users.id, version.preApprovedBy) });
-  const canApprove = approver?.status === "ativo" && (approver.role === "administrador" || approver.role === "gestor_documental");
+  if (!version || version.approvalStatus !== "aguardando_revisao" || version.processingStatus !== "processado") return "nada";
+  if (version.qualityStatus === "falha_critica") return "nada";
+  const actor = version.preApprovedBy ?? version.uploadedBy ?? null;
+
+  if (version.sourceType === "upload") {
+    const [info] = await db
+      .select({ insurerName: insurers.name })
+      .from(documents)
+      .innerJoin(insurers, eq(insurers.id, documents.insurerId))
+      .where(eq(documents.id, version.documentId));
+    if (info && !(await versionMentionsInsurer(versionId, info.insurerName))) {
+      const comment = `Recusado automaticamente: o nome da seguradora "${info.insurerName}" não aparece no texto do PDF. Confira se o arquivo é mesmo desta seguradora.`;
+      await db.update(documentVersions).set({ approvalStatus: "rejeitado", notes: [version.notes, comment].filter(Boolean).join("\n") }).where(eq(documentVersions.id, versionId));
+      await db.insert(documentApprovals).values({ versionId, decision: "rejeitado", comment, decidedBy: null });
+      await db.insert(auditLogs).values({ action: "document.auto_approve", actorUserId: actor, targetType: "document_version", targetId: versionId, details: { recusado: "seguradora_nao_encontrada" } });
+      return "recusada";
+    }
+  }
+
   const others = await db
     .select({ id: documentVersions.id, validFrom: documentVersions.validFrom, validityStatus: documentVersions.validityStatus })
     .from(documentVersions)
     .where(and(eq(documentVersions.documentId, version.documentId), ne(documentVersions.id, versionId), eq(documentVersions.approvalStatus, "aprovado")));
+  const caveat = version.qualityStatus === "apto_com_ressalvas" ? "Leitura com ressalvas (partes do PDF podem ter sido lidas com erro)." : null;
+  const comment = (base: string) => [base, caveat].filter(Boolean).join(" ");
 
-  let reason: string | null = null;
-  if (!canApprove) reason = "quem aprovou a lista não tem mais permissão para aprovar";
-  else if (version.qualityStatus !== "apto") reason = "a leitura do PDF teve ressalvas";
-  else if (!version.validFrom && others.length) reason = "o PDF não tem data e o produto já tem outra versão aprovada";
-  if (reason) {
+  if (!version.validFrom && others.length) {
     await db
       .update(documentVersions)
-      .set({ notes: [version.notes, `Download aprovado na lista, mas ${reason}: confira antes de aprovar.`].filter(Boolean).join("\n") })
+      .set({ approvalStatus: "aprovado", approvedBy: actor, approvedAt: new Date(), notes: [version.notes, caveat].filter(Boolean).join("\n") || null })
       .where(eq(documentVersions.id, versionId));
-    return "revisao";
+    await db.insert(documentApprovals).values({ versionId, decision: "aprovado", comment: comment("Incluída automaticamente; sem data no nome do arquivo, a vigência não foi confirmada."), decidedBy: actor });
+    await db.insert(auditLogs).values({ action: "document.auto_approve", actorUserId: actor, targetType: "document_version", targetId: versionId, details: { validFrom: null } });
+    return "aprovada";
   }
+  if (caveat) await db.update(documentVersions).set({ notes: [version.notes, caveat].filter(Boolean).join("\n") }).where(eq(documentVersions.id, versionId));
 
   const from = version.validFrom;
   const newer = from ? others.filter((o) => o.validFrom && o.validFrom > from).sort((a, b) => a.validFrom!.localeCompare(b.validFrom!)) : [];
-  const actor = version.preApprovedBy;
   await db.transaction(async (tx) => {
     if (newer.length) {
       await tx
         .update(documentVersions)
         .set({ approvalStatus: "aprovado", approvedBy: actor, approvedAt: new Date(), validityStatus: "historico", validUntil: version.validUntil ?? dayBefore(newer[0].validFrom!) })
         .where(eq(documentVersions.id, versionId));
-      await tx.insert(documentApprovals).values({ versionId, decision: "aprovado", comment: "Aprovada automaticamente (lista da página da seguradora; leitura apta). Versão anterior: histórico.", decidedBy: actor });
+      await tx.insert(documentApprovals).values({ versionId, decision: "aprovado", comment: comment("Incluída automaticamente como histórico (existe versão mais recente)."), decidedBy: actor });
       return;
     }
     await tx
       .update(documentVersions)
       .set({ approvalStatus: "aprovado", approvedBy: actor, approvedAt: new Date(), validityStatus: "vigente" })
       .where(eq(documentVersions.id, versionId));
-    await tx.insert(documentApprovals).values({ versionId, decision: "aprovado", comment: "Aprovada automaticamente (lista da página da seguradora; leitura apta).", decidedBy: actor });
+    await tx.insert(documentApprovals).values({ versionId, decision: "aprovado", comment: comment("Incluída automaticamente (baixada e lida sem falha)."), decidedBy: actor });
     if (from) {
       await tx
         .update(documentVersions)
@@ -571,7 +692,7 @@ export async function finalizePreApproval(versionId: string): Promise<PreApprova
       .returning({ id: documentVersions.id });
     if (marked.length) {
       await tx.insert(documentApprovals).values(
-        marked.map((m) => ({ versionId: m.id, decision: "historico" as const, comment: "Substituída por versão mais recente aprovada.", decidedBy: actor })),
+        marked.map((m) => ({ versionId: m.id, decision: "historico" as const, comment: "Substituída por versão mais recente.", decidedBy: actor })),
       );
     }
   });

@@ -27,9 +27,9 @@ export const PROCESSING_LABELS: Record<ProcessingStatus, string> = {
 };
 
 export const APPROVAL_LABELS: Record<ApprovalStatus, string> = {
-  aguardando_revisao: "Aguardando revisão",
-  aprovado: "Aprovado",
-  rejeitado: "Rejeitado",
+  aguardando_revisao: "Ainda fora da consulta",
+  aprovado: "Na consulta",
+  rejeitado: "Removido da consulta",
 };
 
 export const VALIDITY_LABELS: Record<ValidityStatus, string> = {

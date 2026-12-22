@@ -5,6 +5,8 @@ import { SESSION_HOURS, PASSWORD_RESET_MINUTES } from "@/lib/server/auth";
 import { LOCKOUT_MINUTES, MAX_FAILED_ATTEMPTS } from "@/lib/server/login-lockout";
 import { requirePermission } from "@/lib/server/session";
 import { AiForm, RetentionForm, TestEmailForm } from "./forms";
+import { ConfigTabs } from "@/app/(app)/config-tabs";
+
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -13,6 +15,7 @@ export default async function SettingsPage() {
   const { ai, retention, integrations: i } = await currentSettings();
   return (
     <>
+      <ConfigTabs current="geral" />
       <PageHeader title="Configurações" description="Parâmetros da plataforma. Senhas e chaves nunca aparecem aqui: ficam só no arquivo .env do servidor." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Inteligência artificial" description="Modelos, profundidade e limites de uso e de custo.">

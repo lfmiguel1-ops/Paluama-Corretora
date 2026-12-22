@@ -18,7 +18,7 @@ const name = (label: string) =>
   z.string().trim().min(2, `Informe o nome ${label}.`).max(200, "Nome muito longo.");
 
 /** Nome comparável: sem acentos, minúsculo, espaços únicos ("Porto  Seguro" = "porto seguro"). */
-function comparableName(value: string) {
+export function comparableName(value: string) {
   return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 

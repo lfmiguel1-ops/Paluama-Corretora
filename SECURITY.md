@@ -37,7 +37,7 @@
 | Acesso aos PDFs | Só por rota autenticada; funcionário só abre versão aprovada; sem cache; anônimo recebe 401 | ✔ |
 | Quarentena | Arquivo ainda não verificado pelo worker, ou reprovado na verificação, não é entregue a ninguém (nem a gestores) | ✔ |
 | Ferramentas externas | Executadas sem shell, com argumentos separados e limite de tempo | ✔ |
-| Aprovação | Somente gestor documental/administrador; falha crítica não pode ser aprovada; nada vira "histórico" sozinho | ✔ |
+| Inclusão na consulta | Automática após a leitura (decisão de 22/12/2026); falha crítica nunca entra; remover/voltar só gestor documental/administrador, com auditoria | ✔ |
 | Auditoria | Envio, aprovação, rejeição, reprocessamento, vigência e catálogo | ✔ |
 
 ## Inteligência artificial (Etapa 4)
@@ -70,7 +70,7 @@
 | Importação por URL (SSRF) | Só http/https nas portas 80/443, sem usuário/senha no endereço; o nome é resolvido e **todos** os IPs precisam ser públicos (bloqueia rede interna, localhost, 169.254.169.254 e faixas reservadas, inclusive IPv6 e IPs disfarçados); a conexão é feita no IP conferido (evita troca de DNS); cada redirecionamento é reconferido (máx. 3); limite de tamanho e de tempo | ✔ (43 testes) |
 | Conteúdo baixado | Tratado como arquivo não confiável: mesmo processamento, verificação de PDF e revisão humana de um upload | ✔ |
 | Monitoramento da origem | Só compara o hash; nunca substitui versões nem aprova nada sozinho | ✔ |
-| Páginas das seguradoras | Mesma proteção de endereço (SSRF) na página e em cada PDF; a leitura nunca baixa PDF novo: só o que o coordenador aprova na lista (e nunca com mais de 5 anos, conferido de novo na hora do download). Aprovação automática só com leitura "apto" e em nome de quem aprovou a lista (que precisa continuar ativo com permissão de aprovar); senão fica aguardando revisão. "Mudou?" perguntado sem baixar (ETag/Last-Modified); arquivo alterado no mesmo endereço nunca é aprovado sozinho; aviso só para administradores e gestores | ✔ |
+| Fontes (páginas das seguradoras) | Mesma proteção de endereço (SSRF) na página e em cada PDF; nunca baixa PDF com mais de 5 anos (conferido de novo na hora do download); **trava de origem**: site de uma seguradora não pode ser fonte de outra e links de outros sites são ignorados; PDF anexado só entra se o nome da seguradora aparecer no texto; falha crítica nunca entra na consulta; "Mudou?" perguntado sem baixar (ETag/Last-Modified); aviso só para administradores e gestores | ✔ |
 | PDF anexado por funcionário | Mesmas validações do envio (extensão, conteúdo PDF, tamanho, duplicado); entra aguardando revisão e em quarentena até ser processado; limite de 20 envios por pessoa por dia; auditoria `document.submit` | ✔ |
 | Reaproveitamento de respostas | A lista da equipe não mostra quem perguntou; só respostas completas e com fontes; reaproveitamento só no mesmo escopo e com a biblioteca igual (impressão digital das versões aprovadas); a cópia vai para o histórico pessoal de quem pediu | ✔ |
 | Configurações | Só administradores; validação de limites; senhas e chaves nunca aparecem na tela; alterações auditadas | ✔ |

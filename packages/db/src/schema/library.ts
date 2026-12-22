@@ -53,6 +53,11 @@ export const insurers = pgTable(
     legalName: text(),
     susepCode: text(),
     website: text(),
+    /**
+     * Sites oficiais da seguradora (ex.: portoseguro.com.br), gravados ao cadastrar a primeira fonte.
+     * Trava: o site de uma seguradora não pode ser usado como fonte de outra.
+     */
+    domains: text().array().notNull().default(sql`'{}'::text[]`),
     active: boolean().notNull().default(true),
     notes: text(),
     ...timestamps,
@@ -396,6 +401,8 @@ export const sourcePages = pgTable(
       .references(() => insurers.id, { onDelete: "cascade" }),
     name: text().notNull(),
     url: text().notNull(),
+    /** Ramo da fonte (identificado sozinho ou escolhido). Vale para os PDFs cujo nome não indica outro ramo. */
+    lineId: uuid().references(() => insuranceLines.id, { onDelete: "set null" }),
     active: boolean().notNull().default(true),
     lastCheckedAt: timestamp({ withTimezone: true }),
     lastStatus: text().$type<"ok" | "erro">(),

@@ -6,6 +6,8 @@ import { Card, PageHeader, Select } from "@/components/ui";
 import { requirePermission } from "@/lib/server/session";
 import { AUDIT_LABELS } from "@/lib/shared/audit-labels";
 import { formatDateTime } from "../usuarios/user-badges";
+import { ConfigTabs } from "@/app/(app)/config-tabs";
+
 
 export const metadata: Metadata = { title: "Auditoria" };
 
@@ -36,6 +38,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
+      <ConfigTabs current="auditoria" />
       <PageHeader
         title="Auditoria"
         description={`Registro de acessos e ações administrativas (últimos ${LIMIT} eventos). Senhas e tokens nunca são registrados.`}

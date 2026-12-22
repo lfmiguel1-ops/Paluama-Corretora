@@ -159,9 +159,10 @@ describe("revisão, aprovação e vigência", () => {
     expect(history.map((h) => h.decision)).toEqual(expect.arrayContaining(["aprovado", "historico"]));
   });
 
-  it("rejeitar exige motivo; reprocessar tira da consulta até nova revisão", async () => {
+  it("remover da consulta sem motivo é aceito; reprocessar tira da consulta durante a leitura", async () => {
     const d = await processedDocument();
-    await expect(rejectVersion(d.versionId, "", d.admin)).rejects.toThrow(/motivo/);
+    await rejectVersion(d.versionId, "", d.admin);
+    expect(await getDb().query.documentVersions.findFirst({ where: eq(documentVersions.id, d.versionId) })).toMatchObject({ approvalStatus: "rejeitado" });
     await approveVersion(d.versionId, { validityStatus: "vigente" }, d.admin);
     await requestReprocess(d.versionId, d.admin);
     const v = await getDb().query.documentVersions.findFirst({ where: eq(documentVersions.id, d.versionId) });

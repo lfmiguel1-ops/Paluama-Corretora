@@ -49,9 +49,9 @@ await boss.work<ProcessDocumentJob>(
       }
     }
     if (outcome === "processado") {
-      // Baixado pela lista de disponibilidade: aprova sozinho se a leitura saiu apta; senão fica para revisão.
+      // Lido sem falha crítica = já vale na consulta (anexado precisa mencionar a seguradora).
       const auto = await finalizePreApproval(job.data.versionId);
-      if (auto !== "nada") console.log(`[worker] versão ${job.data.versionId}: ${auto === "aprovada" ? "aprovada automaticamente" : "fica para revisão"}`);
+      if (auto !== "nada") console.log(`[worker] versão ${job.data.versionId}: ${auto === "aprovada" ? "incluída na consulta" : "recusada (seguradora não aparece no PDF)"}`);
     }
     processed += 1;
     lastJobAt = new Date();
@@ -79,7 +79,7 @@ await boss.work(CHECK_SOURCES_QUEUE, async () => {
 });
 await boss.work(DOWNLOAD_LINKS_QUEUE, { batchSize: 1, pollingIntervalSeconds: 5 }, async () => {
   const totals = await downloadQueuedLinks();
-  console.log(`[worker] PDFs aprovados na lista: ${totals.downloaded} baixado(s), ${totals.duplicates} já existente(s), ${totals.failures} com erro`);
+  console.log(`[worker] PDFs das fontes: ${totals.downloaded} baixado(s), ${totals.duplicates} já existente(s), ${totals.failures} com erro`);
   return totals;
 });
 await boss.work(RETENTION_QUEUE, async () => {

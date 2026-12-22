@@ -3,8 +3,8 @@ import { test } from "@playwright/test";
 import { ADMIN_EMAIL, ADMIN_PASSWORD_FINAL, expect, login, shot } from "./helpers";
 
 /**
- * Biblioteca: catálogo → envio de PDF → processamento pelo worker → revisão lado a lado →
- * aprovação com vigência → recusa de duplicado.
+ * Biblioteca: catálogo → envio de PDF → processamento pelo worker → entra sozinho na consulta →
+ * conferência lado a lado → ajuste de vigência → recusa de duplicado.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -12,7 +12,8 @@ const fixtures = path.resolve(import.meta.dirname, "../../../../packages/core/te
 
 test("cadastra o catálogo", async ({ page }) => {
   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD_FINAL);
-  await page.getByRole("link", { name: "Catálogo" }).click();
+  await page.getByRole("link", { name: "Configurações" }).click();
+  await page.getByRole("link", { name: "Ramos e seguradoras" }).click();
   await page.getByLabel("Nome da seguradora").last().fill("Seguradora Exemplo");
   await page.getByLabel("Código SUSEP").last().fill("99999");
   await page.getByRole("button", { name: "Cadastrar seguradora" }).click();
@@ -32,10 +33,9 @@ test("cadastra o catálogo", async ({ page }) => {
   await shot(page, "10-catalogo");
 });
 
-test("envia um PDF, o worker processa e o gestor revisa e aprova", async ({ page }) => {
+test("envia um PDF, o worker processa e ele entra sozinho na consulta", async ({ page }) => {
   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD_FINAL);
-  await page.getByRole("link", { name: "Documentos" }).click();
-  await page.getByRole("link", { name: "Enviar documento" }).click();
+  await page.goto("/biblioteca/enviar");
   await expect(page.getByText("Antes de enviar")).toBeVisible();
   await page.getByLabel("Seguradora").selectOption({ label: "Seguradora Exemplo" });
   await page.getByLabel("Ramo").selectOption({ label: "Empresarial" });
@@ -59,10 +59,12 @@ test("envia um PDF, o worker processa e o gestor revisa e aprova", async ({ page
   await expect(page.locator("pre")).toContainText("TABELA DE FRANQUIAS");
   await shot(page, "12-revisao-lado-a-lado");
 
-  await page.getByLabel("Início de vigência").fill("2025-01-01");
-  await page.getByRole("button", { name: "Aprovar para consulta" }).click();
-  // O formulário de aprovação dá lugar à situação atual da versão.
-  await expect(page.getByText(/Aprovada em .*Vigência: 01\/01\/2025 a —/)).toBeVisible();
+  // Lido e com o nome da seguradora no texto: já está na consulta (sem aprovação manual).
+  await expect(page.getByText(/Na consulta desde .*Vigência: — a —/)).toBeVisible({ timeout: 30_000 });
+  await page.getByText("Ajustar vigência").click();
+  await page.getByLabel("Início", { exact: true }).fill("2025-01-01");
+  await page.getByRole("button", { name: "Atualizar vigência" }).click();
+  await expect(page.getByText(/Na consulta desde .*Vigência: 01\/01\/2025 a —/)).toBeVisible();
   await expect(page.getByText("Vigente", { exact: true }).first()).toBeVisible();
 
   // O PDF original só é entregue a quem está logado.
@@ -84,7 +86,7 @@ test("arquivo duplicado é recusado e PDF sem login não abre", async ({ page, b
   await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toContainText("já está na biblioteca");
 
   await page.goto("/biblioteca");
-  await expect(page.getByRole("row", { name: /Condições Gerais – Empresa Total/ })).toContainText("Aprovado");
+  await expect(page.getByRole("row", { name: /Condições Gerais – Empresa Total/ })).toContainText("Na consulta");
   await shot(page, "13-biblioteca");
   const versionHref = await page.getByRole("row", { name: /Condições Gerais – Empresa Total/ }).getByRole("link", { name: "1.0" }).getAttribute("href");
   const versionId = versionHref!.split("/").pop();

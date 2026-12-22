@@ -5,6 +5,8 @@ import { consultOptions } from "@/lib/server/ai/options";
 import { requirePermission } from "@/lib/server/session";
 import { listTeamAnswers } from "@/lib/server/team-answers";
 import { formatDateTime } from "../admin/usuarios/user-badges";
+import { ConsultasTabs } from "@/app/(app)/consultas-tabs";
+
 
 export const metadata: Metadata = { title: "Consultas da equipe" };
 
@@ -29,6 +31,7 @@ export default async function TeamAnswersPage({ searchParams }: { searchParams: 
         title="Consultas da equipe"
         description="Respostas com fontes já dadas pela IA a colegas (sem o nome de quem perguntou). Reaproveitar uma resposta não tem custo; se a biblioteca mudou, pergunte de novo."
       />
+      <ConsultasTabs current="equipe" />
       <Card>
         <form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" role="search">
           <div>

@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { auditLogs, documentVersions, getDb, insuranceLines, users } from "@paluama/db";
-import { documentFor } from "@paluama/core/page-watch";
+import { documentFor, lineFromFileName } from "@paluama/core/page-watch";
 import { enqueueProcessing } from "@paluama/core/queue";
 import { saveOriginal, sha256 } from "@paluama/core/storage";
 import { writeAudit } from "../audit";
@@ -14,11 +14,13 @@ import { assertNotDuplicate, validatePdfUpload, type UploadedFile } from "./docu
 
 /**
  * Qualquer funcionário pode anexar um PDF (ex.: a seguradora mandou por e-mail e o site não tem).
- * O arquivo entra na biblioteca AGUARDANDO REVISÃO: só vale nas respostas depois que o coordenador aprovar.
+ * Depois de lido, o PDF vale na consulta sozinho, MAS só se o nome da seguradora informada aparecer no
+ * texto (trava contra ligar o PDF da seguradora Y à seguradora X; finalizePreApproval no núcleo).
+ * O ramo pode vir em branco: é identificado pelo nome do arquivo.
  */
 
 const submitSchema = z.object({
-  lineId: z.uuid("Escolha o ramo."),
+  lineId: z.union([z.uuid("Escolha o ramo."), z.literal("")]).optional(),
   productName: optionalText(80, "Produto"),
   notes: optionalText(500, "Observação"),
 });
@@ -31,7 +33,9 @@ export async function submitPdf(input: z.input<typeof submitSchema> & { insurerN
   const data = parseOrThrow(submitSchema, input);
   validatePdfUpload(file);
   const db = getDb();
-  const line = await db.query.insuranceLines.findFirst({ where: eq(insuranceLines.id, data.lineId) });
+  const lineId = data.lineId || (await lineFromFileName(file.name));
+  if (!lineId) throw new LibraryError("Não consegui identificar o ramo pelo nome do arquivo. Escolha o ramo.");
+  const line = await db.query.insuranceLines.findFirst({ where: eq(insuranceLines.id, lineId) });
   if (!line?.active) throw new LibraryError("Ramo não encontrado.");
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -57,7 +61,7 @@ export async function submitPdf(input: z.input<typeof submitSchema> & { insurerN
       fileSize: file.bytes.length,
       storageKey,
       uploadedBy: actor.id,
-      notes: ["Anexado por funcionário (aguarda o coordenador).", data.notes].filter(Boolean).join(" "),
+      notes: data.notes ?? null,
     })
     .returning({ id: documentVersions.id });
   await enqueueProcessing(v.id);
@@ -82,7 +86,7 @@ async function notifyCoordinators(p: { versionId: string; insurer: string; line:
     db.select({ email: users.email }).from(users).where(and(eq(users.status, "ativo"), inArray(users.role, ["administrador", "gestor_documental"]))),
   ]);
   const link = `${env().APP_URL.replace(/\/$/, "")}/biblioteca/versoes/${p.versionId}`;
-  const text = `${sender?.name ?? "Um funcionário"} anexou um PDF para a biblioteca.\n\nSeguradora: ${p.insurer}\nRamo: ${p.line}\nDocumento: ${p.document}\nArquivo: ${p.file}\n\nEle só vale nas respostas depois da sua aprovação: ${link}`;
+  const text = `${sender?.name ?? "Um funcionário"} anexou um PDF para a biblioteca.\n\nSeguradora: ${p.insurer}\nRamo: ${p.line}\nDocumento: ${p.document}\nArquivo: ${p.file}\n\nDepois de lido, ele passa a valer na consulta (se o nome da seguradora aparecer no texto). Se não servir, use "Remover da consulta": ${link}`;
   const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   const html = text
     .split("\n")
@@ -91,6 +95,6 @@ async function notifyCoordinators(p: { versionId: string; insurer: string; line:
     .replace(esc(link), `<a href="${esc(link)}">${esc(link)}</a>`);
   for (const member of team) {
     if (member.email === sender?.email) continue;
-    await sendEmail({ to: member.email, subject: `PDF anexado para revisão — ${p.insurer} · ${p.line}`, text, html });
+    await sendEmail({ to: member.email, subject: `PDF anexado — ${p.insurer} · ${p.line}`, text, html });
   }
 }

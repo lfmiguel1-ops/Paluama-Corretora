@@ -3,6 +3,8 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { listGlossary } from "@/lib/server/library/glossary";
 import { requirePermission } from "@/lib/server/session";
 import { GlossaryForm } from "./form";
+import { ConfigTabs } from "@/app/(app)/config-tabs";
+
 
 export const metadata: Metadata = { title: "Glossário" };
 
@@ -11,6 +13,7 @@ export default async function GlossaryPage() {
   const terms = await listGlossary();
   return (
     <>
+      <ConfigTabs current="glossario" />
       <PageHeader
         title="Glossário de termos"
         description="Liga palavras do dia a dia aos termos usados nas condições gerais, para a busca encontrar os trechos certos."

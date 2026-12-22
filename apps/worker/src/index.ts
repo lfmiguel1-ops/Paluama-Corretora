@@ -36,6 +36,14 @@ await boss.work<ProcessDocumentJob>(
   PROCESS_DOCUMENT_QUEUE,
   { batchSize: 1, localConcurrency: concurrency, pollingIntervalSeconds: 2 },
   async ([job]) => {
+    // Só processa o que está esperando leitura (toda entrada na fila marca "recebido" antes) ou uma
+    // leitura interrompida há mais de 2 h. Pedido repetido de uma versão já lida é descartado.
+    const [current] = await getDb()
+      .select({ status: documentVersions.processingStatus, startedAt: documentVersions.processingStartedAt })
+      .from(documentVersions)
+      .where(eq(documentVersions.id, job.data.versionId));
+    const stale = current?.status === "em_processamento" && (!current.startedAt || current.startedAt < new Date(Date.now() - 2 * 60 * 60 * 1000));
+    if (!current || (current.status !== "recebido" && !stale)) return { outcome: "repetido" };
     const started = Date.now();
     const outcome = await processVersion(job.data.versionId);
     if (outcome === "processado") {
@@ -107,8 +115,18 @@ async function sweep() {
       ),
     )
     .limit(500);
-  for (const { id } of stuck) await enqueueProcessing(id);
-  if (stuck.length) console.log(`[worker] ${stuck.length} versão(ões) recolocada(s) na fila`);
+  // Não repete o pedido de quem já está na fila (a fila não descarta repetidos sozinha).
+  const queued = new Set(
+    (
+      await getPool().query<{ key: string }>(
+        `select distinct singleton_key as key from pgboss.job where name = $1 and state in ('created','retry','active') and singleton_key is not null`,
+        [PROCESS_DOCUMENT_QUEUE],
+      )
+    ).rows.map((r) => r.key),
+  );
+  const toQueue = stuck.filter(({ id }) => !queued.has(id));
+  for (const { id } of toQueue) await enqueueProcessing(id);
+  if (toQueue.length) console.log(`[worker] ${toQueue.length} versão(ões) recolocada(s) na fila`);
   // PDFs aprovados na lista que ficaram para trás (ex.: worker reiniciado no meio do download).
   const waiting = await getDb().select({ id: sourcePageLinks.id }).from(sourcePageLinks).where(eq(sourcePageLinks.status, "na_fila")).limit(1);
   if (waiting.length) await enqueueLinkDownloads();

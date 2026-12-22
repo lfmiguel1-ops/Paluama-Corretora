@@ -26,6 +26,8 @@ async function createBoss(role: Role): Promise<PgBoss> {
   const boss = new PgBoss({
     connectionString,
     schema: "pgboss",
+    // Servidor lento ocupado com OCR/índice: 10 s (padrão) é pouco para abrir uma conexão.
+    connectionTimeoutMillis: 30_000,
     // Manutenção e agendamentos rodam só no worker.
     supervise: role === "worker",
     schedule: role === "worker",

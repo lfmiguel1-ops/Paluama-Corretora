@@ -20,7 +20,13 @@ async function loadModel(): Promise<Extractor> {
   const { pipeline, env } = await import("@huggingface/transformers");
   env.cacheDir = process.env.MODEL_CACHE_DIR ?? ".cache-modelos";
   env.allowRemoteModels = process.env.EMBEDDING_ALLOW_DOWNLOAD !== "false";
-  const extractor = await pipeline("feature-extraction", EMBEDDING_MODEL, { dtype: "q8" });
+  // Núcleos usados no cálculo (padrão 2): sem limite, o modelo ocupa o processador inteiro e o banco de
+  // dados (na mesma máquina) fica sem vez — num processador antigo isso derruba as conexões da fila.
+  const threads = Math.max(1, Number(process.env.EMBEDDING_THREADS ?? 2) || 2);
+  const extractor = await pipeline("feature-extraction", EMBEDDING_MODEL, {
+    dtype: "q8",
+    session_options: { intraOpNumThreads: threads, interOpNumThreads: 1 },
+  });
   return extractor as unknown as Extractor;
 }
 

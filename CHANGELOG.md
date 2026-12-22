@@ -25,6 +25,14 @@
   (sem baixar de novo). Se a seguradora publicar a edição nova com outro nome, cadastre o link novo.
 - Datas no formato mês.ano ("01.2025") reconhecidas no nome do arquivo.
 
+### Corrigido (fila no servidor de produção)
+- O servidor (Intel i3-2100, sem AVX2) calcula o índice ~40x mais devagar que uma máquina atual, e o
+  cálculo ocupava todos os núcleos: o banco ficava sem vez e as conexões da fila caíam. Agora o índice usa
+  2 núcleos (`EMBEDDING_THREADS`) e a fila espera até 30 s pela conexão.
+- Pedidos repetidos de leitura se acumulavam (a fila não descarta repetidos com a política padrão) e
+  faziam o worker reler PDFs já lidos. Agora a varredura não repete quem já está na fila e o worker
+  descarta pedido de versão que não está esperando leitura.
+
 ### Corrigido
 - Worker "unhealthy" e índice de busca que não avançava: as varreduras de 10 em 10 minutos se
   sobrepunham enquanto a indexação (lenta: ~2,5 s por trecho no servidor) ainda rodava, e só gravavam no

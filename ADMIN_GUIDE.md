@@ -42,7 +42,7 @@ Na tela do documento:
 - **Ler de novo**: refaz a extração; volta para a consulta sozinho se der certo.
 
 **Fontes** (menu Biblioteca › Fontes) — informe só o **nome da seguradora** (o nome conhecido; se for
-nova, é cadastrada na hora) e o **endereço da página** que lista as condições gerais. Clique em
+nova, é cadastrada na hora) e o **endereço da página** que lista as condições gerais (ou o **link direto de um PDF**, como faz a Allianz). Clique em
 **Cadastrar e baixar**.
 - **Ramo identificado sozinho** pelo endereço da página e pelos nomes dos PDFs. Ramos comuns
   (Residencial, Automóvel, Empresarial, Condomínio, Vida, Veraneio) são cadastrados na hora, com o nome

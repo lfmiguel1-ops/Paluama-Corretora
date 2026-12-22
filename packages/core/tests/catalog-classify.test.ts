@@ -116,6 +116,10 @@ describe("ramo da página, site e nome da seguradora", () => {
     expect(withStandardLines([{ id: "1", name: "automovel", keywords: [] }]).filter((l) => l.name.toLowerCase().startsWith("autom"))).toHaveLength(1);
   });
 
+  it("data só com mês e ano no nome do arquivo (Allianz)", () => {
+    expect(linkDates("", "https://www.allianz.com.br/x/documento-auto-/Condicoes-Gerais-do-Seguro-Allianz%20Auto_01.2025.pdf")).toEqual({ from: "2025-01-01", until: null });
+  });
+
   it("site de um endereço", () => {
     expect(siteDomain("https://www.portoseguro.com.br/x")).toBe("portoseguro.com.br");
     expect(siteDomain("https://docs.allianz.com.br/a.pdf")).toBe("allianz.com.br");

@@ -16,7 +16,7 @@ export default async function SourcePagesPage() {
     <>
       <PageHeader
         title="Fontes"
-        description="Páginas das seguradoras de onde vêm as condições gerais. Informe a seguradora e o endereço: o sistema identifica o ramo, baixa os PDFs com até 5 anos e eles passam a valer na consulta depois de lidos. Toda segunda-feira às 6h a página é relida."
+        description="Páginas das seguradoras (ou links diretos de PDF) de onde vêm as condições gerais. Informe a seguradora e o endereço: o sistema identifica o ramo, baixa os PDFs com até 5 anos e eles passam a valer na consulta depois de lidos. Toda segunda-feira às 6h a página é relida."
       />
       <div className="grid gap-6">
         <Card title="Nova fonte">

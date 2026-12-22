@@ -19,6 +19,12 @@
   Anexar PDF, Usuários e Configurações (Geral, Ramos e seguradoras, Glossário, Relatórios, Auditoria).
 - Testes: núcleo 128, site 128, navegador 23 (todos passando).
 
+### Adicionado (link direto de PDF)
+- Fontes aceitam o endereço direto de um PDF (ex.: Allianz `.../Condicoes-Gerais-...Auto_01.2025.pdf`):
+  baixa, identifica ramo e data pelo nome do arquivo e, toda segunda, pergunta ao site se o arquivo mudou
+  (sem baixar de novo). Se a seguradora publicar a edição nova com outro nome, cadastre o link novo.
+- Datas no formato mês.ano ("01.2025") reconhecidas no nome do arquivo.
+
 ### Corrigido
 - Worker "unhealthy" e índice de busca que não avançava: as varreduras de 10 em 10 minutos se
   sobrepunham enquanto a indexação (lenta: ~2,5 s por trecho no servidor) ainda rodava, e só gravavam no

@@ -152,6 +152,29 @@ describe("leitura da página e download automático", () => {
     expect(Object.keys(await links())).not.toContain("CG-Resid-Outra-marco-26.pdf");
   });
 
+  it("fonte com link direto de PDF: baixa o arquivo, e se ele mudar no mesmo endereço a versão nova passa a valer", async () => {
+    const db = getDb();
+    files["/cg/auto/Condicoes-Gerais-Auto_01.2025.pdf"] = { body: fixture("digital.pdf"), etag: '"a25"' };
+    const [direct] = await db
+      .insert(sourcePages)
+      .values({ insurerId: (await db.select().from(insurers))[0].id, name: "Auto", url: `${base}/cg/auto/Condicoes-Gerais-Auto_01.2025.pdf`, createdBy: gestorId })
+      .returning();
+    const r = await checkPage(direct.id);
+    expect(r).toMatchObject({ status: "ok", totalLinks: 1, queued: 1 });
+    const auto = (await db.select().from(insuranceLines)).find((l) => l.name === "Automóvel");
+    expect(r.lineId).toBe(auto?.id); // ramo padrão criado pelo endereço ("auto")
+    const [link] = await db.select().from(sourcePageLinks).where(eq(sourcePageLinks.pageId, direct.id));
+    expect(link).toMatchObject({ linkDate: "2025-01-01", lineId: auto?.id });
+    expect(await downloadQueuedLinks()).toMatchObject({ downloaded: 1 });
+    expect(downloads["/cg/auto/Condicoes-Gerais-Auto_01.2025.pdf"]).toBe(1);
+
+    // Semana seguinte: o arquivo não mudou (pergunta sem baixar); depois muda no mesmo endereço.
+    expect((await checkPage(direct.id)).changed).toEqual([]);
+    expect(notModified["/cg/auto/Condicoes-Gerais-Auto_01.2025.pdf"]).toBe(1);
+    files["/cg/auto/Condicoes-Gerais-Auto_01.2025.pdf"] = { body: Buffer.concat([fixture("digital.pdf"), Buffer.from("\n%nova")]), etag: '"a25b"' };
+    expect((await checkPage(direct.id)).changed).toHaveLength(1);
+  });
+
   it("leituras seguintes: PDF novo vai para a fila e a equipe recebe um e-mail informativo", async () => {
     await checkPage(pageId);
     pageLinks.unshift({ href: "/cg/habitual/CG-Resid-Habitual-dezembro-26.pdf", text: "DOWNLOAD" });

@@ -222,6 +222,15 @@ export async function reclassifyListedLinks(): Promise<number> {
   return updated;
 }
 
+/** O endereço da fonte leva direto a um arquivo PDF (termina em .pdf)? */
+export function isDirectPdfUrl(url: string): boolean {
+  try {
+    return /\.pdf$/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Download automático: tudo o que está disponível (até 5 anos), com o ramo do próprio PDF ou o da página.
  * Os que deram erro só voltam pela tela ("Tentar de novo"), para não repetir o erro toda semana.
@@ -261,10 +270,19 @@ export async function checkPage(pageId: string, opts: { notify?: boolean } = {})
 
   let links: Array<{ url: string; text: string }>;
   try {
-    const html = await safeFetch(page.url, { maxBytes: PAGE_MAX_BYTES, timeoutMs: 60_000, testAllowedHosts: testHostsFromEnv() });
-    if (!html.contentType.includes("html")) throw new UrlRejectedError("O endereço não é uma página (HTML).");
-    links = extractPdfLinks(Buffer.from(html.bytes).toString("utf8"), html.finalUrl);
-    if (links.length === 0) throw new UrlRejectedError("Nenhum PDF encontrado na página. O site pode ter mudado de formato.");
+    if (isDirectPdfUrl(page.url)) {
+      // Fonte que é o próprio PDF (ex.: Allianz): uma "lista" com um arquivo só. O download confere que
+      // é mesmo um PDF; nas leituras seguintes, o "mudou?" (ETag/Last-Modified) acompanha o arquivo.
+      links = [{ url: page.url, text: "" }];
+    } else {
+      const html = await safeFetch(page.url, { maxBytes: PAGE_MAX_BYTES, timeoutMs: 60_000, testAllowedHosts: testHostsFromEnv() });
+      if (html.contentType.includes("pdf")) links = [{ url: page.url, text: "" }];
+      else {
+        if (!html.contentType.includes("html")) throw new UrlRejectedError("O endereço não é uma página nem um PDF.");
+        links = extractPdfLinks(Buffer.from(html.bytes).toString("utf8"), html.finalUrl);
+        if (links.length === 0) throw new UrlRejectedError("Nenhum PDF encontrado na página. O site pode ter mudado de formato.");
+      }
+    }
   } catch (error) {
     const message = errorText(error);
     await db.update(sourcePages).set({ lastCheckedAt: new Date(), lastStatus: "erro", lastError: message }).where(eq(sourcePages.id, pageId));

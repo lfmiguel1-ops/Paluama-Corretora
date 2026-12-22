@@ -116,6 +116,15 @@ export function datesIn(text: string): string[] {
       if (date) {
         out.push(date);
         i += 2;
+        continue;
+      }
+    }
+    // mês ano (numérico, mês com 2 dígitos e ano com 4): "Auto_01.2025" → 01/01/2025
+    if (t[i]?.length === 2 && isNum(t[i]) && Number(t[i]) >= 1 && Number(t[i]) <= 12 && t[i + 1]?.length === 4 && year(t[i + 1]) !== null && !isNum(t[i - 1])) {
+      const date = iso(Number(t[i + 1]), Number(t[i]), 1);
+      if (date) {
+        out.push(date);
+        i += 1;
       }
     }
   }

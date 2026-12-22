@@ -15,7 +15,7 @@ export function NewPageForm({ insurers, lines }: { insurers: Option[]; lines: Op
           <Input id="sp-insurer" name="insurerName" required minLength={2} maxLength={120} list="sp-insurers" autoComplete="off" placeholder="Ex.: Porto Seguro" />
           <datalist id="sp-insurers">{insurers.map((i) => <option key={i.id} value={i.name} />)}</datalist>
         </Field>
-        <Field label="Endereço da página no site da seguradora" htmlFor="sp-url" hint="A página que lista os PDFs de condições gerais. Só é aceita se o site for da seguradora informada.">
+        <Field label="Endereço da página no site da seguradora" htmlFor="sp-url" hint="A página que lista os PDFs de condições gerais, ou o link direto de um PDF (ex.: .../Condicoes-Gerais-Auto_01.2025.pdf). Só é aceito se o site for da seguradora informada.">
           <Input id="sp-url" name="url" type="url" required placeholder="https://www.seguradora.com.br/condicoes-gerais/seguro-residencial" />
         </Field>
       </div>

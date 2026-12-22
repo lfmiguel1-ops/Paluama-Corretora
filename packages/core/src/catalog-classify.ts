@@ -158,6 +158,73 @@ const BUILTIN_KEYWORDS: Record<string, string[]> = {
   vida: ["vida"],
 };
 
+/**
+ * Ramos padrão: quando o nome dos PDFs ou o endereço da página indicam um deles e ele ainda não está
+ * cadastrado, o sistema cadastra sozinho, sempre com este nome exato (sem digitação, sem duplicidade).
+ */
+export const STANDARD_LINES = ["Residencial", "Automóvel", "Empresarial", "Condomínio", "Vida", "Veraneio"] as const;
+
+/** Prefixo dos ramos padrão ainda não cadastrados, usados como candidatos na classificação. */
+export const STANDARD_PREFIX = "padrao:";
+
+/** Ramos cadastrados + ramos padrão que ainda não existem (com id "padrao:<nome>"). */
+export function withStandardLines(lines: LineForClassification[]): LineForClassification[] {
+  const have = new Set(lines.map((l) => plainText(l.name)));
+  const extra = STANDARD_LINES.filter((n) => !have.has(plainText(n))).map((n) => ({ id: `${STANDARD_PREFIX}${n}`, name: n, keywords: [] }));
+  return [...lines, ...extra];
+}
+
+/**
+ * Ramo da página: o que mais aparece nos nomes dos PDFs; empate ou nada → o que o endereço da página
+ * indica; nada → null (o coordenador escolhe).
+ */
+export function detectPageLine(pageUrl: string, links: Array<{ text: string; url: string }>, lines: LineForClassification[]): string | null {
+  const count = new Map<string, number>();
+  for (const l of links) {
+    const id = classifyLine(l.text, l.url, lines);
+    if (id) count.set(id, (count.get(id) ?? 0) + 1);
+  }
+  const ranked = [...count.entries()].sort((a, b) => b[1] - a[1]);
+  const fromUrl = classifyLine("", pageUrl.replace(/[?#].*$/, "") + "/x", lines);
+  if (fromUrl) return fromUrl;
+  if (ranked.length && (ranked.length === 1 || ranked[0][1] > ranked[1][1])) return ranked[0][0];
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Trava de origem: site e nome da seguradora
+// ---------------------------------------------------------------------------
+
+const SECOND_LEVEL = new Set(["com", "net", "org", "gov", "edu", "co", "adv", "seg", "ind", "inf"]);
+
+/** Site (domínio registrado) de um endereço: https://www.portoseguro.com.br/x → portoseguro.com.br. */
+export function siteDomain(url: string): string | null {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return null;
+  }
+  if (/^[\d.]+$/.test(host) || !host.includes(".")) return host;
+  const parts = host.split(".");
+  const n = parts.length >= 3 && parts[parts.length - 1].length === 2 && SECOND_LEVEL.has(parts[parts.length - 2]) ? 3 : 2;
+  return parts.slice(-n).join(".");
+}
+
+const GENERIC_NAME_WORDS = new Set(["seguro", "seguros", "seguradora", "companhia", "cia", "brasil", "gerais", "ltda", "s/a", "sa", "de", "do", "da", "dos", "das", "e"]);
+
+/** Palavras que identificam a seguradora num texto (ex.: "Porto Seguro" → porto). */
+export function insurerNameWords(name: string): string[] {
+  const words = tokens(name).filter((w) => w.length >= 3 && !GENERIC_NAME_WORDS.has(w));
+  return words.length ? words : [plainText(name)];
+}
+
+/** O texto do PDF menciona a seguradora? (basta uma das palavras que a identificam). */
+export function textMentionsInsurer(text: string, insurerName: string): boolean {
+  const words = new Set(tokens(text));
+  return insurerNameWords(insurerName).some((w) => words.has(w));
+}
+
 export function keywordsOf(line: LineForClassification): string[] {
   const name = plainText(line.name);
   return [...new Set([name, ...(BUILTIN_KEYWORDS[name] ?? []), ...line.keywords.map(plainText)].filter((k) => k.length >= 3))];

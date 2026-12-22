@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { buildReports } from "@/lib/server/reports";
 import { requirePermission } from "@/lib/server/session";
+import { ConfigTabs } from "@/app/(app)/config-tabs";
+
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -58,6 +60,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
+      <ConfigTabs current="relatorios" />
       <PageHeader
         title="Relatórios"
         description="Uso da plataforma, situação da biblioteca e custo da IA. As perguntas aparecem sem o nome de quem perguntou."

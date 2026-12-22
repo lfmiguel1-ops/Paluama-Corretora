@@ -9,14 +9,16 @@ export function ApproveForm({
   defaults,
   validFromHint,
   otherValidCount,
+  label = "Incluir na consulta",
 }: {
   versionId: string;
   defaults: { publishedAt: string | null; validFrom: string | null; validUntil: string | null };
   validFromHint?: string;
   otherValidCount: number;
+  label?: string;
 }) {
   return (
-    <ActionForm action={approveAction.bind(null, versionId)} submitLabel="Aprovar para consulta" pendingLabel="Aprovando…">
+    <ActionForm action={approveAction.bind(null, versionId)} submitLabel={label} pendingLabel="Salvando…">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Situação de vigência" htmlFor="validityStatus" hint="Confirme pelos dados do documento ou da seguradora.">
           <Select id="validityStatus" name="validityStatus" defaultValue="vigente">
@@ -54,9 +56,9 @@ export function ApproveForm({
 
 export function RejectForm({ versionId }: { versionId: string }) {
   return (
-    <ActionForm action={rejectAction.bind(null, versionId)} submitLabel="Rejeitar versão" variant="danger" pendingLabel="Rejeitando…" confirmMessage="Rejeitar esta versão? Ela não será usada nas consultas.">
-      <Field label="Motivo da rejeição" htmlFor="rj-comment">
-        <Input id="rj-comment" name="comment" required minLength={5} maxLength={2000} placeholder="Ex.: páginas 4 a 6 ilegíveis; enviar arquivo original da seguradora" />
+    <ActionForm action={rejectAction.bind(null, versionId)} submitLabel="Remover da consulta" variant="danger" pendingLabel="Removendo…" confirmMessage="Remover esta versão da consulta? Ela continua guardada e pode voltar depois.">
+      <Field label="Motivo (opcional)" htmlFor="rj-comment">
+        <Input id="rj-comment" name="comment" maxLength={2000} placeholder="Ex.: não é condição geral; arquivo de outra seguradora" />
       </Field>
     </ActionForm>
   );
@@ -66,10 +68,10 @@ export function ReprocessForm({ versionId }: { versionId: string }) {
   return (
     <ActionForm
       action={reprocessAction.bind(null, versionId)}
-      submitLabel="Reprocessar"
+      submitLabel="Ler de novo"
       variant="secondary"
       pendingLabel="Solicitando…"
-      confirmMessage="Reprocessar esta versão? Ela sairá da consulta até ser revisada de novo."
+      confirmMessage="Ler este PDF de novo? Ele sai da consulta durante a leitura e volta sozinho se a leitura der certo."
     />
   );
 }

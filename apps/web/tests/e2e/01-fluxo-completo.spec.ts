@@ -121,6 +121,7 @@ test("troca de senha e auditoria", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 
   // A auditoria mostra o que aconteceu ao longo do fluxo.
+  await page.getByRole("link", { name: "Configurações" }).click();
   await page.getByRole("link", { name: "Auditoria" }).click();
   const table = page.getByRole("table");
   for (const text of [

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Alert, Card, PageHeader } from "@/components/ui";
+import { Card, PageHeader } from "@/components/ui";
 import { catalogOptions } from "@/lib/server/library/catalog";
 import { maxUploadMb } from "@/lib/server/library/documents";
 import { requirePermission } from "@/lib/server/session";
@@ -14,19 +14,16 @@ export default async function SubmitPdfPage() {
     <>
       <PageHeader
         title="Anexar PDF"
-        description="Recebeu condições gerais que não estão no site da seguradora? Anexe aqui. O coordenador confere antes de o documento valer nas respostas."
+        description="Recebeu condições gerais que não estão no site da seguradora? Anexe aqui. Depois de lido, o PDF passa a valer na consulta."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card>
-          {options.lines.length ? (
-            <SubmitPdfForm insurers={options.insurers} lines={options.lines} maxMb={maxUploadMb()} />
-          ) : (
-            <Alert tone="info">O coordenador ainda não cadastrou os ramos.</Alert>
-          )}
+          <SubmitPdfForm insurers={options.insurers} lines={options.lines} maxMb={maxUploadMb()} />
         </Card>
         <Card title="Antes de enviar">
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
             <li>Só PDF, completo, sem senha.</li>
+            <li>O nome da seguradora precisa aparecer no texto do PDF; se não aparecer, ele é recusado (evita misturar seguradoras).</li>
             <li>De preferência com texto selecionável (gerado digitalmente). Digitalizado: 300 DPI, páginas retas.</li>
             <li>Arquivos iguais a um que já está na biblioteca são recusados (nada é duplicado).</li>
             <li>Até 20 envios por pessoa por dia.</li>

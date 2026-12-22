@@ -4,6 +4,8 @@ import { Badge, Card, Input, PageHeader } from "@/components/ui";
 import { listHistory } from "@/lib/server/answers";
 import { requirePermission } from "@/lib/server/session";
 import { formatDateTime } from "../admin/usuarios/user-badges";
+import { ConsultasTabs } from "@/app/(app)/consultas-tabs";
+
 
 export const metadata: Metadata = { title: "Minhas consultas" };
 
@@ -21,6 +23,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Minhas consultas" description="Seu histórico pessoal. Só você vê esta lista; para mostrar uma resposta a um colega, use o link interno." />
+      <ConsultasTabs current="minhas" />
       <Card>
         <form className="mb-4 flex gap-3" role="search">
           <label className="sr-only" htmlFor="busca">Buscar</label>

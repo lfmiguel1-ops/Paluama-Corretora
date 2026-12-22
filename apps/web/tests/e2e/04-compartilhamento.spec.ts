@@ -57,7 +57,7 @@ test("colega logado abre o link; sem login, vai para a tela de entrada", async (
 
 test("histórico pessoal e desativação do link", async ({ page, browser }) => {
   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD_FINAL);
-  await page.getByRole("link", { name: "Minhas consultas" }).click();
+  await page.getByRole("link", { name: "Consultas", exact: true }).click();
   await page.getByRole("link", { name: "Quais são os riscos excluídos no seguro empresarial?" }).click();
   await expect(page.getByRole("button", { name: "Imprimir / salvar em PDF" })).toBeVisible();
   await shot(page, "19-historico-detalhe");

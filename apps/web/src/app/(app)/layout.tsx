@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/server/session";
 import { can, ROLE_LABELS } from "@/lib/shared/permissions";
 import { signOutAction } from "./actions";
+import { CONFIG_TABS } from "./config-tabs";
 import { Navigation, type NavItem } from "./navigation";
 
 // Sempre gerada na hora (depende de quem está logado).
@@ -11,25 +12,23 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
 
+  // Menu enxuto: o que é pouco usado (ramos, glossário, relatórios, auditoria) fica em abas de Configurações.
   const items: NavItem[] = [
     { href: "/", label: "Nova consulta", section: "principal" },
-    { href: "/historico", label: "Minhas consultas", section: "principal" },
-    { href: "/consultas", label: "Consultas da equipe", section: "principal" },
+    { href: "/historico", label: "Consultas", section: "principal", match: ["/historico", "/consultas"] },
   ];
   if (can(user.role, "documents.manage")) {
-    items.push({ href: "/biblioteca", label: "Documentos", section: "biblioteca" });
+    items.push({ href: "/biblioteca", label: "Documentos", section: "biblioteca", match: ["/biblioteca/documentos", "/biblioteca/versoes"] });
+    items.push({ href: "/biblioteca/fontes", label: "Fontes", section: "biblioteca" });
     items.push({ href: "/anexar", label: "Anexar PDF", section: "biblioteca" });
-    items.push({ href: "/biblioteca/catalogo", label: "Catálogo", section: "biblioteca" });
-    items.push({ href: "/biblioteca/glossario", label: "Glossário", section: "biblioteca" });
-    items.push({ href: "/biblioteca/fontes", label: "Páginas das seguradoras", section: "biblioteca" });
   } else if (can(user.role, "documents.submit")) {
-    // Quem não vê a biblioteca (funcionário) encontra o envio de PDF no menu principal.
     items.push({ href: "/anexar", label: "Anexar PDF", section: "principal" });
   }
   if (can(user.role, "users.manage")) items.push({ href: "/admin/usuarios", label: "Usuários", section: "administracao" });
-  if (can(user.role, "reports.view")) items.push({ href: "/admin/relatorios", label: "Relatórios", section: "administracao" });
-  if (can(user.role, "audit.view")) items.push({ href: "/admin/auditoria", label: "Auditoria", section: "administracao" });
-  if (can(user.role, "settings.manage")) items.push({ href: "/admin/configuracoes", label: "Configurações", section: "administracao" });
+  const configTabs = CONFIG_TABS.filter((t) => can(user.role, t.permission));
+  if (configTabs.length) {
+    items.push({ href: configTabs[0].href, label: "Configurações", section: "administracao", match: configTabs.map((t) => t.href) });
+  }
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">

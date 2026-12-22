@@ -4,6 +4,8 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { catalogOptions, listInsurers, listLinesWithModalities, listProducts } from "@/lib/server/library/catalog";
 import { requirePermission } from "@/lib/server/session";
 import { InsurerForm, LineForm, ModalityForm, ProductForm } from "./forms";
+import { ConfigTabs } from "@/app/(app)/config-tabs";
+
 
 export const metadata: Metadata = { title: "Catálogo" };
 
@@ -33,6 +35,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
+      <ConfigTabs current="ramos" />
       <PageHeader
         title="Catálogo"
         description="Seguradoras, ramos, modalidades e produtos usados para organizar a biblioteca. Itens inativos deixam de aparecer nos formulários, mas o histórico é preservado."

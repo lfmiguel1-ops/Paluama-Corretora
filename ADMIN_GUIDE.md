@@ -27,52 +27,39 @@ arquivos corrompidos, com senha, com scripts ou repetidos, sempre explicando o m
 original com o texto extraído. Páginas com alerta aparecem em amarelo (conferir) ou vermelho (problema
 grave). Atenção especial a tabelas, valores em R$ e percentuais.
 
-**5. Decisão**
-- **Aprovar para consulta**: informe a vigência (vigente, não confirmada ou histórico) e as datas.
-  **Preencha sempre o início de vigência**: sem ele, a versão não entra na pesquisa pela data da
-  contratação (usada pelo sinistro). O sistema sugere a data quando o documento a traz escrita
-  (ex.: "Vigência a partir de 15/11/2026") — confira antes de aprovar.
-  Se houver outra versão vigente do mesmo documento, marque a opção para torná-la *Histórico* — só quando
-  esta versão de fato a substitui. A vigência da anterior passa a terminar na véspera do início desta.
-- **Versões antigas para o sinistro**: envie as condições gerais anteriores (ex.: "documentos anteriores"
-  no site da seguradora) como versões do mesmo documento, com as datas de vigência de cada uma, e aprove
-  como *Histórico*. Elas só aparecem quando o funcionário informa uma data de contratação daquela época.
-- **Rejeitar**: explique o motivo; a versão não será usada nas consultas.
-- **Reprocessar**: refaz a extração; a versão volta para revisão.
-- Documentos com **Falha crítica** não podem ser aprovados: envie um arquivo melhor.
+**5. Na consulta sem aprovação manual (simplificação de 22/12/2026)** — baixado e lido = válido.
+Depois da leitura, o documento passa a valer nas respostas sozinho. Não entra só quando:
+- a leitura teve **falha crítica** (aparece "Com problema na leitura": leia de novo ou envie um arquivo melhor);
+- é um **PDF anexado** em que o nome da seguradora informada **não aparece no texto** (recusado: evita
+  ligar o PDF da seguradora Y à seguradora X).
+Leitura com ressalvas entra com um aviso nas observações. O mais recente de cada produto fica **vigente**;
+os anteriores (até 5 anos) ficam como **histórico**, usados na pesquisa pela data da contratação.
 
-Só versões **aprovadas** são usadas nas consultas.
+Na tela do documento:
+- **Remover da consulta**: quando o PDF não serve (manual, formulário, arquivo errado). Ele continua guardado.
+- **Voltar para a consulta**: desfaz a remoção.
+- **Ajustar vigência**: corrige as datas (ex.: PDF sem data no nome do arquivo).
+- **Ler de novo**: refaz a extração; volta para a consulta sozinho se der certo.
 
-**Antes de tudo, cadastre os ramos** em Biblioteca › Catálogo › Ramos e modalidades (ex.: Residencial,
-Automóvel, Empresarial). Na lista de PDFs o ramo é escolhido numa lista fechada, sem digitar. Nomes
-repetidos ou quase iguais são recusados. Ramo cadastrado depois também vale: os PDFs já listados recebem o
-ramo na hora.
+**Fontes** (menu Biblioteca › Fontes) — informe só o **nome da seguradora** (o nome conhecido; se for
+nova, é cadastrada na hora) e o **endereço da página** que lista as condições gerais. Clique em
+**Cadastrar e baixar**.
+- **Ramo identificado sozinho** pelo endereço da página e pelos nomes dos PDFs. Ramos comuns
+  (Residencial, Automóvel, Empresarial, Condomínio, Vida, Veraneio) são cadastrados na hora, com o nome
+  certo. Se não identificar, a tela avisa **"Não consegui identificar o ramo desta página"**: escolha o
+  ramo na lista ou cadastre um novo (Configurações › Ramos e seguradoras). Nada é baixado até escolher.
+- **Trava de origem**: o site de uma seguradora fica ligado a ela. Cadastrar a página desse site com
+  outra seguradora é recusado; links de PDF de outros sites na página são ignorados.
+- Todos os PDFs com **até 5 anos** são baixados; os com **mais de 5 anos** só aparecem listados.
+- Toda **segunda-feira às 6h** a página é relida: PDFs novos são baixados e administradores e gestores
+  recebem um e-mail informativo. PDF alterado no mesmo endereço vira a versão vigente depois de lido.
+- PDF que falhou ao baixar: botão **Tentar de novo**.
 
-**Páginas das seguradoras (catálogo automático)** — em Biblioteca › Páginas das seguradoras, informe só
-o **nome da seguradora** (o nome conhecido; se for nova, é cadastrada na hora, sem razão social) e o **endereço da página** que lista as condições gerais (ex.: a página do seguro
-residencial da Porto). O sistema lê a página **sem baixar nada** e monta a **lista de disponibilidade**:
-cada PDF com **ramo**, **produto** e **data**, lidos do nome do arquivo.
-- Vêm **marcadas só as versões atuais** de cada produto. Versões anteriores de até 5 anos podem ser
-  marcadas à mão (ex.: sinistro de apólice antiga).
-- PDFs com **mais de 5 anos** só aparecem listados e **nunca são baixados**.
-- PDFs **sem data** no nome vêm desmarcados, com aviso: confira antes de marcar.
-- PDF sem ramo identificado aparece como **"A classificar"**: escolha o ramo na linha. Se o ramo não
-  existir, cadastre-o no Catálogo com as **palavras que o identificam** no nome dos arquivos
-  (ex.: Residencial → resid, residencia). Confira e corrija também o nome do produto, se precisar.
-- Manuais, formulários e outros PDFs que não são condições gerais: marque e use **Tirar marcados da lista**.
-- Clique em **Aprovar e baixar os marcados**. Os PDFs são baixados, guardados em seguradora › ramo ›
-  produto e lidos. Os que saírem **"Apto" (sem ressalvas) são aprovados em seu nome** e passam a valer
-  nas respostas (a mais recente fica vigente e encerra a anterior na véspera; uma versão antiga escolhida
-  à mão entra como histórico). Os que tiverem ressalvas ficam **aguardando revisão**, como um envio comum.
-- Toda **segunda-feira às 6h** a página é relida: PDFs novos entram na lista e administradores e gestores
-  recebem e-mail. **Nada novo é baixado sem a sua aprovação na lista.** PDFs já baixados que mudarem no
-  mesmo endereço viram nova versão aguardando revisão.
+**PDF anexado** — qualquer funcionário pode anexar um PDF pelo menu **Anexar PDF** (ex.: condições
+recebidas do comercial da seguradora). O ramo pode ficar em branco (identificado pelo nome do arquivo).
+Coordenadores recebem um e-mail informativo. Até 20 envios por pessoa por dia.
 
-**PDF anexado por funcionário** — qualquer funcionário pode anexar um PDF pelo menu **Anexar PDF** (para coordenadores, fica na Biblioteca, junto de Documentos)
-(ex.: condições recebidas do comercial da seguradora). Você recebe um e-mail; o arquivo fica
-**aguardando revisão** e só vale nas respostas depois da sua aprovação (até 20 envios por pessoa por dia).
-
-**6. Glossário** (Biblioteca › Glossário): ligue palavras do dia a dia aos termos das condições gerais
+**6. Glossário** (Configurações › Glossário): ligue palavras do dia a dia aos termos das condições gerais
 (ex.: *enchente* → alagamento, inundação, danos por água). Isso ajuda a busca a encontrar os trechos certos.
 Os termos relacionados **não** são tratados como equivalentes nas respostas.
 

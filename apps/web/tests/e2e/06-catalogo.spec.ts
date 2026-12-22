@@ -5,7 +5,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { ADMIN_EMAIL, ADMIN_PASSWORD_FINAL, emailsTo, expect, login, shot } from "./helpers";
 
 /**
- * Catálogo automático: lista de disponibilidade das páginas das seguradoras, PDF anexado por
+ * Catálogo automático: fontes (páginas das seguradoras), PDF anexado por
  * funcionário e consultas da equipe. A página da seguradora é simulada direto no banco (os testes no
  * navegador rodam como produção, que não acessa endereços locais). Nenhum PDF real é baixado.
  */
@@ -40,30 +40,26 @@ test.beforeAll(async () => {
   await db.end();
 });
 
-test("lista de disponibilidade: versão atual pré-marcada, antigos só listados, tirar da lista e aprovar", async ({ page }) => {
+test("fonte sem ramo identificado: avisa, e ao escolher o ramo os PDFs vão para a fila", async ({ page }) => {
   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD_FINAL);
+  await page.getByRole("link", { name: "Fontes" }).click();
+  await expect(page.getByRole("cell", { name: /Seguradora Exemplo — Condições gerais empresarial/ })).toContainText("seguradora-exemplo.invalid");
   await page.goto(`/biblioteca/fontes/${pageId}`);
-  await expect(page.getByRole("heading", { name: "Disponíveis para baixar (3)" })).toBeVisible();
-  await expect(page.getByLabel("Marcar cg-empresarial-total-marco-26.pdf")).toBeChecked();
-  await expect(page.getByLabel("Marcar cg-empresarial-total-julho-24.pdf")).not.toBeChecked();
-  await expect(page.getByLabel("Marcar manual-do-corretor.pdf")).not.toBeChecked();
-  await expect(page.getByText("1 PDF(s) sem ramo identificado")).toBeVisible();
+  await expect(page.getByText("Não consegui identificar o ramo desta página.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cadastre um ramo novo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "PDFs (3)" })).toBeVisible();
+  await expect(page.getByText("Aguardando o ramo")).toHaveCount(3);
   await expect(page.getByRole("heading", { name: "Com mais de 5 anos (1)" })).toBeVisible();
-  await shot(page, "23-lista-disponibilidade");
+  await shot(page, "23-fonte-sem-ramo");
 
-  // Tira o manual da lista (sem baixar).
-  await page.getByLabel("Marcar cg-empresarial-total-marco-26.pdf").uncheck();
-  await page.getByLabel("Marcar manual-do-corretor.pdf").check();
-  await page.getByRole("button", { name: "Tirar marcados da lista" }).click();
-  await expect(page.getByText("1 PDF(s) tirado(s) da lista.")).toBeVisible();
-  await expect(page.getByText("Tirados da lista (1)")).toBeVisible();
-
-  // Aprova a versão atual (vem marcada de novo após a atualização da tela).
-  await page.reload();
-  await expect(page.getByLabel("Marcar cg-empresarial-total-marco-26.pdf")).toBeChecked();
-  page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Aprovar e baixar os marcados" }).click();
-  await expect(page.getByText("1 PDF(s) na fila de download.")).toBeVisible();
+  await page.getByLabel("Ramo da fonte").selectOption({ label: "Empresarial" });
+  await page.getByRole("button", { name: "Usar este ramo" }).click();
+  // A tela se atualiza: o aviso de ramo some e o ramo escolhido aparece.
+  await expect(page.getByText("Não consegui identificar o ramo desta página.")).toHaveCount(0);
+  await expect(page.getByText("Ramo: Empresarial")).toBeVisible();
+  // O worker tenta baixar logo em seguida (o site simulado não existe): basta não estar mais aguardando o ramo.
+  await expect(page.getByText("Aguardando o ramo")).toHaveCount(0);
+  await shot(page, "23-fonte");
 });
 
 test("ramo guarda as palavras que o identificam no nome dos PDFs", async ({ page }) => {
@@ -77,26 +73,28 @@ test("ramo guarda as palavras que o identificam no nome dos PDFs", async ({ page
   await expect(page.getByText("Palavras-chave: resid, residencia")).toBeVisible();
 });
 
-test("funcionário anexa um PDF, que fica aguardando o coordenador", async ({ page }) => {
+test("funcionário anexa um PDF; o ramo pode ficar em branco", async ({ page }) => {
   await login(page, "bruno@paluama.com.br", "Bruno senha forte 77");
   await page.getByRole("link", { name: "Anexar PDF" }).click();
   await expect(page.getByRole("heading", { name: "Anexar PDF", level: 1 })).toBeVisible();
   await page.getByLabel("Seguradora", { exact: true }).fill("Seguradora Exemplo");
+  await expect(page.getByLabel("Ramo", { exact: true })).toHaveValue(""); // identificado pelo nome do arquivo, se der
   await page.getByLabel("Ramo", { exact: true }).selectOption({ label: "Empresarial" });
   await page.getByLabel("Produto (se souber)").fill("Empresa Total");
   await page.getByLabel(/Arquivo PDF/).setInputFiles(path.join(fixtures, "ilegivel.pdf"));
   await shot(page, "24-anexar-pdf");
-  await page.getByRole("button", { name: "Enviar para o coordenador" }).click();
-  await expect(page.getByText(/só passa a valer nas respostas depois que o coordenador aprovar/)).toBeVisible();
+  await page.getByRole("button", { name: "Anexar" }).click();
+  await expect(page.getByText(/passa a valer na consulta \(se o nome da seguradora aparecer no texto\)/)).toBeVisible();
   // Funcionário não entra na biblioteca.
   await page.goto("/biblioteca");
   await expect(page).toHaveURL(/\/acesso-negado/);
-  await expect.poll(() => emailsTo(ADMIN_EMAIL).some((m) => m.subject.startsWith("PDF anexado para revisão"))).toBe(true);
+  await expect.poll(() => emailsTo(ADMIN_EMAIL).some((m) => m.subject.startsWith("PDF anexado"))).toBe(true);
 });
 
 test("consultas da equipe abrem para qualquer funcionário", async ({ page }) => {
   await login(page, "bruno@paluama.com.br", "Bruno senha forte 77");
-  await page.getByRole("link", { name: "Consultas da equipe" }).click();
+  await page.getByRole("link", { name: "Consultas", exact: true }).click();
+  await page.getByRole("link", { name: "Da equipe" }).click();
   await expect(page).toHaveURL(/\/consultas/);
   await expect(page.getByRole("heading", { name: "Consultas da equipe", level: 1 })).toBeVisible();
   await expect(page.getByLabel("Ramo")).toBeVisible();

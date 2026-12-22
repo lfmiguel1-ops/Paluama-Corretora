@@ -39,6 +39,8 @@ export default async function ReviewPage({
   const summary = version.qualitySummary;
   const canApprove = can(user.role, "documents.approve");
   const processing = version.processingStatus === "recebido" || version.processingStatus === "em_processamento";
+  // Lido, aguardando a inclusão automática (índice de significado + conferência da seguradora): segundos.
+  const entering = version.processingStatus === "processado" && version.approvalStatus === "aguardando_revisao" && version.qualityStatus !== "falha_critica";
   const pageNumber = Math.min(Math.max(1, Number(sp.pagina) || 1), Math.max(1, pages.length));
   const page = pages.find((p) => p.pageNumber === pageNumber);
   const otherValid = doc.versions.filter((v) => v.id !== version.id && v.validityStatus === "vigente").length;
@@ -47,7 +49,7 @@ export default async function ReviewPage({
 
   return (
     <>
-      {processing ? <AutoRefresh /> : null}
+      {processing || entering ? <AutoRefresh /> : null}
       <PageHeader
         title={`${doc.title} — versão ${version.versionLabel}`}
         description={`${doc.insurerName} · ${doc.lineName} · ${version.originalFilename}${version.pageCount ? ` · ${version.pageCount} páginas` : ""}`}
@@ -93,9 +95,14 @@ export default async function ReviewPage({
               </p>
             ) : null}
           </Card>
-          <Card title="Decisão">
-            {version.approvalStatus === "aguardando_revisao" && canApprove && version.qualityStatus !== "falha_critica" ? (
+          <Card title="Consulta">
+            {version.approvalStatus === "rejeitado" ? (
+              <div className="mb-3"><Alert tone="warning">Fora da consulta. Para usar de novo nas respostas, confira as datas e clique em “Voltar para a consulta”.</Alert></div>
+            ) : null}
+            {entering ? <Alert tone="info">Lido. Conferindo o nome da seguradora e incluindo na consulta…</Alert> : null}
+            {version.approvalStatus === "rejeitado" && canApprove && version.qualityStatus !== "falha_critica" ? (
               <ApproveForm
+                label="Voltar para a consulta"
                 versionId={version.id}
                 defaults={{ publishedAt: version.publishedAt, validFrom: version.validFrom ?? suggestion?.date ?? null, validUntil: version.validUntil }}
                 validFromHint={suggestion ? `Sugerida pelo documento (p. ${suggestion.page}): “${suggestion.snippet}”. Confira.` : "Necessária para a pesquisa pela data da contratação."}
@@ -103,17 +110,20 @@ export default async function ReviewPage({
               />
             ) : null}
             {version.qualityStatus === "falha_critica" ? (
-              <Alert tone="error">Falha crítica: esta versão não pode ser aprovada. Reprocesse ou envie um arquivo de melhor qualidade.</Alert>
+              <Alert tone="error">A leitura deste PDF falhou: ele não entra na consulta. Leia de novo ou envie um arquivo de melhor qualidade.</Alert>
             ) : null}
             {version.approvalStatus === "aprovado" ? (
               <div className="flex flex-col gap-3">
-                <Alert tone="success">Aprovada{version.approvedAt ? ` em ${formatDateTime(version.approvedAt)}` : ""}. Vigência: {formatDate(version.validFrom)} a {formatDate(version.validUntil)}.</Alert>
-                {canApprove ? <ValidityForm versionId={version.id} current={{ validityStatus: version.validityStatus, validFrom: version.validFrom, validUntil: version.validUntil }} /> : null}
+                <Alert tone="success">Na consulta{version.approvedAt ? ` desde ${formatDateTime(version.approvedAt)}` : ""}. Vigência: {formatDate(version.validFrom)} a {formatDate(version.validUntil)}.</Alert>
+                {canApprove ? (
+                  <details>
+                    <summary className="cursor-pointer text-sm text-brand-700">Ajustar vigência</summary>
+                    <div className="mt-3"><ValidityForm versionId={version.id} current={{ validityStatus: version.validityStatus, validFrom: version.validFrom, validUntil: version.validUntil }} /></div>
+                  </details>
+                ) : null}
               </div>
             ) : null}
-            {!canApprove && version.approvalStatus === "aguardando_revisao" ? (
-              <p className="text-sm text-muted">A aprovação é feita por um gestor documental ou administrador.</p>
-            ) : null}
+
           </Card>
         </div>
       ) : null}
@@ -185,12 +195,12 @@ export default async function ReviewPage({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {canApprove && version.processingStatus === "processado" && version.approvalStatus !== "rejeitado" ? (
-          <Card title="Rejeitar" description="Use quando o arquivo estiver incompleto, errado ou ilegível.">
+          <Card title="Remover da consulta" description="Use quando o arquivo não for condição geral, estiver errado ou ilegível. Ele continua guardado.">
             <RejectForm versionId={version.id} />
           </Card>
         ) : null}
         {!processing ? (
-          <Card title="Reprocessar" description="Executa de novo a validação e a extração (ex.: após ajuste no sistema). A versão volta para revisão.">
+          <Card title="Ler de novo" description="Executa de novo a validação e a extração (ex.: após ajuste no sistema). Volta para a consulta sozinho se a leitura der certo.">
             <ReprocessForm versionId={version.id} />
           </Card>
         ) : null}

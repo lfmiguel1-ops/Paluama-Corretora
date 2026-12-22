@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { classifyLine, currentLinkIds, datesIn, isTooOld, linkDates, productNameFor } from "../src/catalog-classify";
+import {
+  classifyLine,
+  currentLinkIds,
+  datesIn,
+  detectPageLine,
+  isTooOld,
+  linkDates,
+  productNameFor,
+  siteDomain,
+  textMentionsInsurer,
+  withStandardLines,
+} from "../src/catalog-classify";
 
 const lines = [
   { id: "res", name: "Residencial", keywords: [] },
@@ -89,5 +100,34 @@ describe("versão atual por produto", () => {
       { id: "e", lineId: null, productName: "X", linkDate: "2026-01-01" },
     ]);
     expect([...ids].sort()).toEqual(["b", "c"]);
+  });
+});
+
+describe("ramo da página, site e nome da seguradora", () => {
+  const std = withStandardLines([]);
+  const pdf = (name: string) => ({ text: "DOWNLOAD", url: `https://www.portoseguro.com.br/cg/${name}` });
+
+  it("ramo pelo endereço da página ou pelo que mais aparece nos PDFs; ramo padrão tem id provisório", () => {
+    expect(detectPageLine("https://www.portoseguro.com.br/seguro-residencial", [], std)).toBe("padrao:Residencial");
+    expect(detectPageLine("https://x.com.br/condicoes", [pdf("cg-auto-a.pdf"), pdf("cg-auto-b.pdf"), pdf("cg-resid-c.pdf")], std)).toBe("padrao:Automóvel");
+    expect(detectPageLine("https://x.com.br/condicoes", [pdf("cg-auto-a.pdf"), pdf("cg-resid-c.pdf")], std)).toBeNull(); // empate
+    expect(detectPageLine("https://x.com.br/condicoes", [pdf("regulamento.pdf")], std)).toBeNull();
+    // Ramo já cadastrado não é repetido como padrão (comparação sem acento).
+    expect(withStandardLines([{ id: "1", name: "automovel", keywords: [] }]).filter((l) => l.name.toLowerCase().startsWith("autom"))).toHaveLength(1);
+  });
+
+  it("site de um endereço", () => {
+    expect(siteDomain("https://www.portoseguro.com.br/x")).toBe("portoseguro.com.br");
+    expect(siteDomain("https://docs.allianz.com.br/a.pdf")).toBe("allianz.com.br");
+    expect(siteDomain("https://cdn.example.com/a.pdf")).toBe("example.com");
+    expect(siteDomain("http://127.0.0.1:8080/a")).toBe("127.0.0.1");
+    expect(siteDomain("não é endereço")).toBeNull();
+  });
+
+  it("o texto menciona a seguradora (sem as palavras genéricas)", () => {
+    expect(textMentionsInsurer("PORTO SEGURO COMPANHIA DE SEGUROS GERAIS", "Porto Seguro")).toBe(true);
+    expect(textMentionsInsurer("Allianz Seguros S.A.", "Porto Seguro")).toBe(false);
+    expect(textMentionsInsurer("Condições gerais do seguro", "Seguradora Alfa")).toBe(false);
+    expect(textMentionsInsurer("Tokio Marine Seguradora", "Tokio Marine")).toBe(true);
   });
 });

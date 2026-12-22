@@ -236,7 +236,7 @@ export async function addVersion(
 export interface DocumentFilters {
   insurerId?: string;
   lineId?: string;
-  situation?: "pendentes" | "aprovados" | "erros" | "origem_alterada" | "";
+  situation?: "pendentes" | "aprovados" | "erros" | "origem_alterada" | "removidos" | "";
   search?: string;
 }
 
@@ -276,9 +276,13 @@ export async function listDocuments(filters: DocumentFilters = {}) {
       approvalStatus: documentVersions.approvalStatus,
       validityStatus: documentVersions.validityStatus,
       qualityStatus: documentVersions.qualityStatus,
+      sourceType: documentVersions.sourceType,
+      sourceUrl: documentVersions.sourceUrl,
+      uploaderName: users.name,
       createdAt: documentVersions.createdAt,
     })
     .from(documentVersions)
+    .leftJoin(users, eq(users.id, documentVersions.uploadedBy))
     .where(inArray(documentVersions.documentId, rows.map((r) => r.id)))
     .orderBy(desc(documentVersions.createdAt));
 
@@ -297,9 +301,10 @@ export async function listDocuments(filters: DocumentFilters = {}) {
   return result.filter((r) => {
     const v = r.latest;
     if (!filters.situation || !v) return true;
-    if (filters.situation === "pendentes") return v.approvalStatus === "aguardando_revisao" && v.processingStatus !== "erro";
+    if (filters.situation === "pendentes") return v.approvalStatus === "aguardando_revisao" && v.processingStatus !== "erro" && v.qualityStatus !== "falha_critica";
     if (filters.situation === "aprovados") return v.approvalStatus === "aprovado";
     if (filters.situation === "erros") return v.processingStatus === "erro" || v.qualityStatus === "falha_critica";
+    if (filters.situation === "removidos") return v.approvalStatus === "rejeitado";
     if (filters.situation === "origem_alterada") return r.sourceChanged;
     return true;
   });
@@ -492,8 +497,7 @@ export async function approveVersion(versionId: string, input: ApproveInput, act
 
 export async function rejectVersion(versionId: string, comment: string, actor: LibraryActor) {
   assertCan(actor, "documents.approve");
-  const reason = comment.trim();
-  if (reason.length < 5) throw new LibraryError("Explique o motivo da rejeição.");
+  const reason = comment.trim() || "Removido da consulta.";
   const version = await loadVersion(versionId);
   if (version.processingStatus === "em_processamento") throw new LibraryError("Aguarde o fim do processamento.");
   await getDb().transaction(async (tx) => {

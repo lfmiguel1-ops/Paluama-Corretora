@@ -8,7 +8,23 @@ import { sourcePageAlerts } from "@/lib/server/library/source-pages";
 import { requirePermission } from "@/lib/server/session";
 import { ApprovalBadge, ProcessingBadge, ValidityBadge } from "./badges";
 
-export const metadata: Metadata = { title: "Biblioteca" };
+export const metadata: Metadata = { title: "Documentos" };
+
+/** De onde veio o documento: o site da seguradora (fonte) ou quem anexou. */
+function Origin({ type, url, uploader }: { type: string; url: string | null; uploader: string | null }) {
+  if (type === "url" && url) {
+    let site = url;
+    try {
+      site = new URL(url).hostname.replace(/^www\./, "");
+    } catch {}
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline" title={url}>
+        {site}
+      </a>
+    );
+  }
+  return <span>Anexado{uploader ? ` por ${uploader}` : ""}</span>;
+}
 
 export default async function LibraryPage({
   searchParams,
@@ -18,7 +34,7 @@ export default async function LibraryPage({
   await requirePermission("documents.manage");
   const sp = await searchParams;
   const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
-  const situation = (["pendentes", "aprovados", "erros", "origem_alterada"] as const).find((s) => s === sp.situacao) ?? "";
+  const situation = (["pendentes", "aprovados", "erros", "removidos", "origem_alterada"] as const).find((s) => s === sp.situacao) ?? "";
   const [options, docs, alerts] = await Promise.all([
     catalogOptions(),
     listDocuments({ insurerId: uuid(sp.seguradora), lineId: uuid(sp.ramo), situation, search: sp.busca }),
@@ -29,23 +45,15 @@ export default async function LibraryPage({
   return (
     <>
       <PageHeader
-        title="Biblioteca de documentos"
-        description="Condições gerais, especiais e demais documentos contratuais. Só versões aprovadas são usadas nas consultas."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link href="/biblioteca/catalogo" className={`${linkClass} border border-border bg-surface hover:bg-background`}>Catálogo</Link>
-            <Link href="/biblioteca/enviar" className={`${linkClass} bg-brand-700 text-white hover:bg-brand-600`}>Enviar documento</Link>
-          </div>
-        }
+        title="Documentos"
+        description="Tudo o que foi baixado das fontes ou anexado. Depois de lido, o documento já vale na consulta; use “Remover da consulta” quando não servir."
+        actions={<Link href="/anexar" className={`${linkClass} bg-brand-700 text-white hover:bg-brand-600`}>Anexar PDF</Link>}
       />
-      {alerts.aguardando || alerts.novos ? (
+      {alerts.semRamo ? (
         <div className="mb-4">
           <Alert tone="warning">
-            Atualizações nas páginas das seguradoras:{" "}
-            {alerts.aguardando ? `${alerts.aguardando} versão(ões) baixada(s) aguardando revisão` : ""}
-            {alerts.aguardando && alerts.novos ? "; " : ""}
-            {alerts.novos ? `${alerts.novos} PDF(s) novo(s) aguardando aprovação na lista` : ""}.{" "}
-            <Link href="/biblioteca/fontes" className="font-medium underline">Ver páginas das seguradoras</Link>
+            {alerts.semRamo} fonte(s) sem ramo identificado: os PDFs delas só são baixados depois de escolher o ramo.{" "}
+            <Link href="/biblioteca/fontes" className="font-medium underline">Ver fontes</Link>
           </Alert>
         </div>
       ) : null}
@@ -66,9 +74,10 @@ export default async function LibraryPage({
           <label className="sr-only" htmlFor="situacao">Situação</label>
           <Select id="situacao" name="situacao" defaultValue={situation} className="max-w-56">
             <option value="">Todas as situações</option>
-            <option value="pendentes">Aguardando revisão</option>
-            <option value="aprovados">Aprovados</option>
-            <option value="erros">Com erro ou falha crítica</option>
+            <option value="aprovados">Na consulta</option>
+            <option value="pendentes">Sendo lidos</option>
+            <option value="erros">Com problema na leitura</option>
+            <option value="removidos">Fora da consulta</option>
             <option value="origem_alterada">Mudou na origem (URL)</option>
           </Select>
           <button type="submit" className="rounded-md border border-border px-4 text-sm hover:bg-background">Filtrar</button>
@@ -81,6 +90,7 @@ export default async function LibraryPage({
                 <th className="py-2 pr-4 font-medium">Documento</th>
                 <th className="py-2 pr-4 font-medium">Seguradora · Ramo</th>
                 <th className="py-2 pr-4 font-medium">Versão mais recente</th>
+                <th className="py-2 pr-4 font-medium">Origem</th>
                 <th className="py-2 font-medium">Situação</th>
               </tr>
             </thead>
@@ -98,6 +108,7 @@ export default async function LibraryPage({
                     ) : "—"}
                     <span className="block text-xs text-muted">{d.versionCount} versão(ões)</span>
                   </td>
+                  <td className="py-3 pr-4 text-xs">{d.latest ? <Origin type={d.latest.sourceType} url={d.latest.sourceUrl} uploader={d.latest.uploaderName} /> : "—"}</td>
                   <td className="py-3">
                     {d.latest ? (
                       <div className="flex flex-wrap gap-1.5">
@@ -111,7 +122,7 @@ export default async function LibraryPage({
                 </tr>
               ))}
               {docs.length === 0 ? (
-                <tr><td colSpan={4} className="py-8 text-center text-muted">Nenhum documento encontrado.</td></tr>
+                <tr><td colSpan={5} className="py-8 text-center text-muted">Nenhum documento encontrado.</td></tr>
               ) : null}
             </tbody>
           </table>

@@ -76,13 +76,18 @@ export async function embedMissingChunks(versionId?: string, limit = 2000): Prom
     .where(versionId ? and(eq(documentChunks.versionId, versionId), isNull(documentChunks.embedding)) : isNull(documentChunks.embedding))
     .orderBy(asc(documentChunks.versionId), asc(documentChunks.chunkIndex))
     .limit(limit);
-  if (rows.length === 0) return 0;
-  const vectors = await embedPassages(rows.map((r) => `${r.header}\n${r.content}`));
-  for (let i = 0; i < rows.length; i++) {
-    await db
-      .update(documentChunks)
-      .set({ embedding: sql`${toSqlVector(vectors[i])}::vector` as unknown as number[] })
-      .where(eq(documentChunks.id, rows[i].id));
+  // Grava a cada lote: num servidor lento o cálculo leva minutos, e o que já foi feito não se perde
+  // se o processo for interrompido. Entre os lotes, devolve a vez às outras tarefas (fila, saúde).
+  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+    const batch = rows.slice(i, i + BATCH_SIZE);
+    const vectors = await embedPassages(batch.map((r) => `${r.header}\n${r.content}`));
+    for (let j = 0; j < batch.length; j++) {
+      await db
+        .update(documentChunks)
+        .set({ embedding: sql`${toSqlVector(vectors[j])}::vector` as unknown as number[] })
+        .where(eq(documentChunks.id, batch[j].id));
+    }
+    await new Promise((r) => setImmediate(r));
   }
   return rows.length;
 }

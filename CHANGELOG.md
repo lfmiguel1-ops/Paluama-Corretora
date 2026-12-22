@@ -19,6 +19,12 @@
   Anexar PDF, Usuários e Configurações (Geral, Ramos e seguradoras, Glossário, Relatórios, Auditoria).
 - Testes: núcleo 128, site 128, navegador 23 (todos passando).
 
+### Corrigido
+- Worker "unhealthy" e índice de busca que não avançava: as varreduras de 10 em 10 minutos se
+  sobrepunham enquanto a indexação (lenta: ~2,5 s por trecho no servidor) ainda rodava, e só gravavam no
+  fim. Agora: uma varredura por vez, gravação a cada 16 trechos, no máximo 160 por rodada, saúde
+  respondendo desde a partida, e versões lidas antes da inclusão automática entram na consulta.
+
 ### Alterado (catálogo automático e reaproveitamento — aprovado em 21/12/2026)
 - **Páginas das seguradoras viram catálogo automático**: o coordenador informa só a seguradora e o
   endereço. O sistema lê a página sem baixar nada e lista cada PDF com **ramo** (palavras-chave por ramo,

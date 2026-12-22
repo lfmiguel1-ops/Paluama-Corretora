@@ -112,19 +112,45 @@ async function sweep() {
   // PDFs aprovados na lista que ficaram para trás (ex.: worker reiniciado no meio do download).
   const waiting = await getDb().select({ id: sourcePageLinks.id }).from(sourcePageLinks).where(eq(sourcePageLinks.status, "na_fila")).limit(1);
   if (waiting.length) await enqueueLinkDownloads();
-  const embedded = await embedMissingChunks(undefined, 500);
-  if (embedded) console.log(`[worker] ${embedded} trecho(s) pendente(s) indexado(s) por significado`);
+  // Lidas mas ainda fora da consulta (ex.: lidas antes da inclusão automática, ou worker reiniciado
+  // entre a leitura e a inclusão): finalizePreApproval decide (falha crítica nunca entra).
+  const pendingApproval = await getDb()
+    .select({ id: documentVersions.id })
+    .from(documentVersions)
+    .where(and(eq(documentVersions.processingStatus, "processado"), eq(documentVersions.approvalStatus, "aguardando_revisao")))
+    .limit(200);
+  for (const { id } of pendingApproval) {
+    const r = await finalizePreApproval(id);
+    if (r !== "nada") console.log(`[worker] versão ${id}: ${r === "aprovada" ? "incluída na consulta" : "recusada (seguradora não aparece no PDF)"}`);
+  }
   health = await checkHealth();
   lastSweepAt = Date.now();
   if (!health.ok) {
     console.error("[worker] PROBLEMA:", health.problems.join(" | "));
     await alertIfUnhealthy(health);
   }
+  // Por último (é o passo lento: ~2,5 s por trecho num servidor de 4 núcleos). Limite por rodada;
+  // o resto fica para a próxima.
+  const embedded = await embedMissingChunks(undefined, 160);
+  if (embedded) console.log(`[worker] ${embedded} trecho(s) pendente(s) indexado(s) por significado`);
 }
 let health: HealthReport | null = null;
-let lastSweepAt = 0;
-await sweep();
-const sweepTimer = setInterval(() => sweep().catch((e) => console.error("[worker] varredura", e)), 10 * 60 * 1000);
+// Começa "em dia": o aviso de varredura atrasada só vale depois de 30 min sem rodar.
+let lastSweepAt = Date.now();
+let sweeping = false;
+/** Uma varredura por vez: se a anterior ainda está rodando (indexação lenta), esta é pulada. */
+async function runSweep() {
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    await sweep();
+  } catch (e) {
+    console.error("[worker] varredura", e);
+  } finally {
+    sweeping = false;
+  }
+}
+const sweepTimer = setInterval(() => void runSweep(), 10 * 60 * 1000);
 
 // Verificação de saúde para o Docker: GET /saude → 200 se a fila anda e há disco; 503 se não
 // (o Docker mostra o worker como "unhealthy"). A varredura a cada 10 min atualiza o diagnóstico.
@@ -140,6 +166,8 @@ const healthServer = http.createServer((req, res) => {
 });
 const port = Number(process.env.WORKER_HEALTH_PORT ?? 3001);
 healthServer.listen(port, "127.0.0.1", () => console.log(`[worker] pronto (concorrência ${concurrency}, saúde em :${port}/saude)`));
+// Primeira varredura em segundo plano: a verificação de saúde já responde enquanto ela roda.
+void runSweep();
 
 async function shutdown(signal: string) {
   console.log(`[worker] encerrando (${signal})…`);

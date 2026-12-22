@@ -2,7 +2,8 @@
  * Envio de avisos por e-mail a partir do worker (o site tem o próprio módulo de e-mail).
  * Usa o mesmo SMTP do .env. Sem SMTP configurado, o aviso fica só na tela da Biblioteca.
  */
-import nodemailer, { type Transporter } from "nodemailer";
+import type { Transporter } from "nodemailer";
+import { createSmtpTransport, smtpConfigFromEnv } from "./smtp";
 
 export interface CoreMail {
   to: string;
@@ -26,16 +27,9 @@ export async function sendCoreMail(mail: CoreMail): Promise<boolean> {
     await testSink(mail);
     return true;
   }
-  const host = process.env.SMTP_HOST;
-  if (!host) return false;
-  transporter ??= nodemailer.createTransport({
-    host,
-    port: Number(process.env.SMTP_PORT ?? 587),
-    secure: process.env.SMTP_SECURE === "true",
-    // Exige criptografia (STARTTLS) na porta 587; "false" só para servidor interno sem TLS.
-    requireTLS: process.env.SMTP_SECURE !== "true" && process.env.SMTP_REQUIRE_TLS !== "false",
-    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
-  });
+  if (!process.env.SMTP_HOST) return false;
+  // Usuário/senha ou OAuth 2.0 do Microsoft 365, conforme o .env (ver smtp.ts).
+  transporter ??= createSmtpTransport(smtpConfigFromEnv());
   await transporter.sendMail({ from: process.env.MAIL_FROM ?? "Central de Inteligência Paluama <nao-responder@paluama.com.br>", ...mail });
   return true;
 }

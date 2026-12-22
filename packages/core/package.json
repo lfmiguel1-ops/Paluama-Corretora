@@ -15,6 +15,7 @@
     "./page-watch": "./src/page-watch.ts",
     "./catalog-classify": "./src/catalog-classify.ts",
     "./mailer": "./src/mailer.ts",
+    "./smtp": "./src/smtp.ts",
     "./health": "./src/health.ts"
   },
   "scripts": {

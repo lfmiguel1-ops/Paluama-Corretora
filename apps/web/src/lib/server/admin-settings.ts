@@ -93,6 +93,7 @@ export function integrationStatus() {
     smtpConfigured: Boolean(e.SMTP_HOST),
     smtpHost: e.SMTP_HOST ?? null,
     smtpPort: e.SMTP_PORT ?? null,
+    smtpAuth: e.SMTP_OAUTH_CLIENT_ID ? "OAuth 2.0 (Microsoft 365)" : e.SMTP_USER ? "usuário e senha" : "sem login",
     mailFrom: e.MAIL_FROM,
     aiConfigured: isAiConfigured(),
     maxUploadMb: Number(process.env.MAX_UPLOAD_MB ?? 100),
@@ -114,7 +115,10 @@ export async function sendTestEmail(actor: SettingsActor) {
     });
   } catch (error) {
     console.error("[configurações] e-mail de teste falhou", error);
-    throw new SettingsError("O envio falhou. Confira servidor, porta, usuário e senha do SMTP no arquivo .env do servidor.");
+    const detail = error instanceof Error ? error.message.split(/\r?\n/)[0].slice(0, 240) : "";
+    throw new SettingsError(
+      `O envio falhou. Confira a configuração do SMTP no arquivo .env do servidor.${detail ? ` Detalhe: ${detail}` : ""}`,
+    );
   }
   await writeAudit({ action: "settings.test_email", actorUserId: actor.id, ipAddress: actor.ipAddress });
 }

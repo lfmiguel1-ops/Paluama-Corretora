@@ -30,6 +30,7 @@ export default async function SettingsPage() {
             <dt className="text-muted">Situação</dt>
             <dd>{i.smtpConfigured ? <Badge color="green">Configurado</Badge> : <Badge color="amber">Não configurado</Badge>}</dd>
             <dt className="text-muted">Servidor</dt><dd>{i.smtpHost ? `${i.smtpHost}:${i.smtpPort ?? 587}` : "—"}</dd>
+            <dt className="text-muted">Login</dt><dd>{i.smtpHost ? i.smtpAuth : "—"}</dd>
             <dt className="text-muted">Remetente</dt><dd className="break-all">{i.mailFrom}</dd>
           </dl>
           <p className="mb-3 text-xs text-muted">Para alterar, edite SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD e MAIL_FROM no .env do servidor e reinicie (ver DEPLOYMENT.md).</p>

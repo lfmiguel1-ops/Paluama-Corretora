@@ -19,6 +19,13 @@
   Anexar PDF, Usuários e Configurações (Geral, Ramos e seguradoras, Glossário, Relatórios, Auditoria).
 - Testes: núcleo 128, site 128, navegador 23 (todos passando).
 
+### Adicionado (e-mail com OAuth 2.0)
+- SMTP do Microsoft 365 com OAuth 2.0 (`packages/core/src/smtp.ts`, usado pelo site e pelo worker):
+  `SMTP_OAUTH_TENANT_ID`, `SMTP_OAUTH_CLIENT_ID`, `SMTP_OAUTH_CLIENT_SECRET`. Token pedido à Microsoft
+  e renovado sozinho; recusado → pede outro. Usuário/senha continua valendo para outros servidores.
+  Configurações mostram o tipo de login e o e-mail de teste mostra o motivo da falha. Passo a passo
+  do TI no ADMIN_GUIDE.
+
 ### Adicionado (link direto de PDF)
 - Fontes aceitam o endereço direto de um PDF (ex.: Allianz `.../Condicoes-Gerais-...Auto_01.2025.pdf`):
   baixa, identifica ramo e data pelo nome do arquivo e, toda segunda, pergunta ao site se o arquivo mudou

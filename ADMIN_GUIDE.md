@@ -76,10 +76,50 @@ Menu **Administração › Configurações**.
   (padrão para consultas e consumo da IA). A limpeza roda todo dia às 3h30. Documentos e PDFs nunca são
   apagados por esta rotina.
 - **E-mail (SMTP)**: mostra se está configurado e permite **enviar um e-mail de teste para você mesmo**.
-  Os dados do SMTP (inclusive a senha) ficam só no arquivo `.env` do servidor.
+  Os dados do SMTP (inclusive senha ou segredo OAuth) ficam só no arquivo `.env` do servidor.
 - **Segurança e envio de arquivos**: valores definidos no servidor (tamanho máximo de PDF, sessão, bloqueio de login).
 
 Toda alteração fica na auditoria (sem senhas ou chaves).
+
+## E-mail pelo Microsoft 365 (OAuth 2.0) — passo a passo do TI
+
+A Microsoft não aceita mais senha no SMTP. O sistema entra com OAuth 2.0: um aplicativo registrado
+pela empresa recebe da Microsoft um acesso temporário e envia **só pela caixa do sistema**.
+
+1. **Entra ID › Registros de aplicativo › Novo registro**: nome "Central Paluama", só esta organização.
+   Anote o **ID do aplicativo (cliente)** e o **ID do diretório (locatário)**.
+2. **Permissões de API › Adicionar › APIs que minha organização usa › Office 365 Exchange Online ›
+   Permissões de aplicativo › SMTP.SendAsApp** e clique em **Conceder consentimento do administrador**.
+3. **Certificados e segredos › Novo segredo do cliente**. Copie o **Valor** (aparece uma vez só) e
+   anote a data de vencimento (máximo 24 meses).
+4. **Entra ID › Aplicativos empresariais** › "Central Paluama": anote o **ID do objeto** (é diferente
+   do ID do objeto do registro).
+5. No **Exchange Online PowerShell**:
+   ```powershell
+   Connect-ExchangeOnline
+   New-ServicePrincipal -AppId <ID do aplicativo> -ObjectId <ID do objeto do passo 4>
+   Add-MailboxPermission -Identity "caixa-do-sistema@paluama.com.br" -User <ID do objeto do passo 4> -AccessRights FullAccess
+   Set-CASMailbox -Identity "caixa-do-sistema@paluama.com.br" -SmtpClientAuthenticationDisabled $false
+   ```
+   O último comando liga o SMTP só nessa caixa (o resto da empresa continua desligado).
+6. No arquivo `.env` do servidor (`/opt/paluama-inteligencia/.env`), o próprio TI preenche:
+   ```
+   SMTP_HOST=smtp.office365.com
+   SMTP_PORT=587
+   SMTP_SECURE=false
+   SMTP_USER=caixa-do-sistema@paluama.com.br
+   SMTP_OAUTH_TENANT_ID=<ID do diretório>
+   SMTP_OAUTH_CLIENT_ID=<ID do aplicativo>
+   SMTP_OAUTH_CLIENT_SECRET=<valor do segredo>
+   MAIL_FROM=Central de Inteligência Paluama <caixa-do-sistema@paluama.com.br>
+   ```
+   `SMTP_PASSWORD` pode ficar vazio. O remetente (`MAIL_FROM`) deve ser a mesma caixa.
+7. Reinicie: `docker compose --profile caddy up -d` e use **Configurações › Geral › Enviar e-mail de
+   teste** (a tela mostra "Login: OAuth 2.0"). Se falhar, a mensagem traz o motivo da Microsoft
+   (ex.: `invalid_client` = segredo errado ou vencido).
+
+**Manutenção:** antes do vencimento do segredo, crie um novo (passo 3), troque no `.env` e reinicie.
+O segredo nunca deve ser enviado por chat ou e-mail.
 
 ## Relatórios
 

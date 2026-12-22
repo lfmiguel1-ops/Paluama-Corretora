@@ -29,6 +29,10 @@ const schema = z.object({
   SMTP_REQUIRE_TLS: z.enum(["true", "false"]).optional(),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
+  /** OAuth 2.0 do Microsoft 365 (no lugar da senha): diretório (tenant), aplicativo e segredo do aplicativo. */
+  SMTP_OAUTH_TENANT_ID: z.string().optional(),
+  SMTP_OAUTH_CLIENT_ID: z.string().optional(),
+  SMTP_OAUTH_CLIENT_SECRET: z.string().optional(),
   MAIL_FROM: z.string().default("Central de Inteligência Paluama <nao-responder@paluama.com.br>"),
   /** Cabeçalho com o IP real do usuário, definido pelo proxy HTTPS (Caddy/Nginx). */
   TRUSTED_IP_HEADER: z.string().default("x-forwarded-for"),

@@ -1,5 +1,6 @@
 import "server-only";
-import nodemailer, { type Transporter } from "nodemailer";
+import type { Transporter } from "nodemailer";
+import { createSmtpTransport, smtpConfigFromEnv } from "@paluama/core/smtp";
 import { env } from "./env";
 
 /**
@@ -15,14 +16,8 @@ function getTransporter(): Transporter {
     if (!e.SMTP_HOST) {
       throw new Error("SMTP não configurado (SMTP_HOST ausente). Veja o .env.example.");
     }
-    transporter = nodemailer.createTransport({
-      host: e.SMTP_HOST,
-      port: e.SMTP_PORT ?? 587,
-      secure: e.SMTP_SECURE === "true",
-      // Sem isso, se o servidor de e-mail não oferecer criptografia, a senha e os links iriam abertos.
-      requireTLS: e.SMTP_SECURE !== "true" && e.SMTP_REQUIRE_TLS !== "false",
-      auth: e.SMTP_USER ? { user: e.SMTP_USER, pass: e.SMTP_PASSWORD } : undefined,
-    });
+    // Usuário/senha ou OAuth 2.0 do Microsoft 365, conforme o .env (ver packages/core/src/smtp.ts).
+    transporter = createSmtpTransport(smtpConfigFromEnv());
   }
   return transporter;
 }
